@@ -5,7 +5,9 @@
 // A password keeps other people on the same device out of a learner's progress. It is
 // stored only as a salted SHA-256 fingerprint, never as plain text.
 
-var PROGRESS_KEYS = ["learnerName", "completedLectures", "quizScores", "completedLabs", "practicedTranslator", "completedDecks", "itBestScore"];
+// typingScores: { drillId: { wpm, accuracy } }, keysFound: { keyId: true }, and
+// typingQuizBest: { quizId: { score, stars } }, and matchBest: { courseId: { score, stars } } were added in 1.2.0.
+var PROGRESS_KEYS = ["learnerName", "completedLectures", "quizScores", "completedLabs", "practicedTranslator", "completedDecks", "itBestScore", "typingScores", "keysFound", "typingQuizBest", "matchBest"];
 var LEARNER_NAME_MAX = 40;
 var BACKUP_KIND = "sona-computer-academy-progress";
 
@@ -58,12 +60,12 @@ function sha256Hex(text) {
 }
 
 function newProgress(name) {
-  return { learnerName: name || "", completedLectures: {}, quizScores: {}, completedLabs: {}, practicedTranslator: {}, completedDecks: {}, itBestScore: 0 };
+  return { learnerName: name || "", completedLectures: {}, quizScores: {}, completedLabs: {}, practicedTranslator: {}, completedDecks: {}, itBestScore: 0, typingScores: {}, keysFound: {}, typingQuizBest: {}, matchBest: {} };
 }
 
 function hasProgress(obj) {
   if (!obj) return false;
-  return ["completedLectures", "quizScores", "completedLabs", "practicedTranslator", "completedDecks"].some(function (k) {
+  return ["completedLectures", "quizScores", "completedLabs", "practicedTranslator", "completedDecks", "typingScores", "keysFound", "typingQuizBest", "matchBest"].some(function (k) {
     return obj[k] && typeof obj[k] === "object" && Object.keys(obj[k]).length > 0;
   }) || Number(obj.itBestScore) > 0;
 }
@@ -88,17 +90,41 @@ function applyProgress(target, progress, fallbackName) {
   return target;
 }
 
+// The better of two typing results: higher accuracy first, then more words per minute.
+function betterTyping(a, b) {
+  if (!a || typeof a !== "object") return b ? { wpm: Number(b.wpm) || 0, accuracy: Number(b.accuracy) || 0 } : a;
+  if (!b || typeof b !== "object") return a;
+  var aa = Number(a.accuracy) || 0, ba = Number(b.accuracy) || 0;
+  if (ba > aa || (ba === aa && (Number(b.wpm) || 0) > (Number(a.wpm) || 0))) return { wpm: Number(b.wpm) || 0, accuracy: ba };
+  return { wpm: Number(a.wpm) || 0, accuracy: aa };
+}
+
+// The better of two typing quiz results: more stars first, then more points.
+function betterQuiz(a, b) {
+  var fix = function (r) { return { score: Math.max(0, Number(r.score) || 0), stars: Math.max(0, Math.min(3, Number(r.stars) || 0)) }; };
+  if (!a || typeof a !== "object") return b && typeof b === "object" ? fix(b) : a;
+  if (!b || typeof b !== "object") return fix(a);
+  a = fix(a); b = fix(b);
+  return (b.stars > a.stars || (b.stars === a.stars && b.score > a.score)) ? b : a;
+}
+
 // Keep everything from both: finished stays finished, the best score wins.
 function mergeProgress(a, b) {
   var out = pickProgress(a);
   var other = pickProgress(b);
-  ["completedLectures", "completedLabs", "practicedTranslator", "completedDecks"].forEach(function (k) {
+  ["completedLectures", "completedLabs", "practicedTranslator", "completedDecks", "keysFound"].forEach(function (k) {
     Object.keys(other[k]).forEach(function (id) { if (other[k][id]) out[k][id] = other[k][id]; });
   });
   Object.keys(other.quizScores).forEach(function (id) {
     out.quizScores[id] = Math.max(Number(out.quizScores[id]) || 0, Number(other.quizScores[id]) || 0);
   });
   out.itBestScore = Math.max(out.itBestScore, other.itBestScore);
+  Object.keys(other.typingScores).forEach(function (id) {
+    out.typingScores[id] = betterTyping(out.typingScores[id], other.typingScores[id]);
+  });
+  ["typingQuizBest", "matchBest"].forEach(function (k) {
+    Object.keys(other[k]).forEach(function (id) { out[k][id] = betterQuiz(out[k][id], other[k][id]); });
+  });
   if (!out.learnerName) out.learnerName = other.learnerName;
   return out;
 }
@@ -223,6 +249,30 @@ function spokenTime(iso) {
   return months[d.getMonth()] + " " + d.getDate() + ", " + h + ":" + (m < 10 ? "0" : "") + m + " " + ampm;
 }
 
+// ---- Sign In and Save Progress settings (1.2.0) ----
+// askAtStart: always open on the sign-in page with nobody signed in (for a shared computer).
+// remindGuest: tell a guest once that their progress is not saved yet (on unless turned off).
+// sayWhenSaved: say "Progress saved." after each automatic save of a signed-in learner.
+var SIGN_IN_DEFAULTS = { askAtStart: false, remindGuest: true, sayWhenSaved: false };
+
+// A fingerprint of the progress only, so a save can tell if anything was finished.
+function progressKey(obj) {
+  var p = pickProgress(obj, "");
+  delete p.learnerName;
+  return JSON.stringify(p);
+}
+
+// What to tell the learner after a save. An empty string means say nothing.
+function saveNotice(settings, signedIn, progressChanged, guestReminded) {
+  settings = settings || {};
+  if (!progressChanged) return "";
+  if (signedIn) return settings.sayWhenSaved ? "Progress saved." : "";
+  if (settings.remindGuest !== false && !guestReminded) {
+    return "You are learning as a guest, so this is not saved yet. Open Sign In and Save to keep your progress.";
+  }
+  return "";
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     PROGRESS_KEYS: PROGRESS_KEYS,
@@ -246,6 +296,11 @@ if (typeof module !== "undefined" && module.exports) {
     makeBackup: makeBackup,
     readBackup: readBackup,
     backupFileName: backupFileName,
-    spokenTime: spokenTime
+    spokenTime: spokenTime,
+    SIGN_IN_DEFAULTS: SIGN_IN_DEFAULTS,
+    progressKey: progressKey,
+    betterTyping: betterTyping,
+    betterQuiz: betterQuiz,
+    saveNotice: saveNotice
   };
 }

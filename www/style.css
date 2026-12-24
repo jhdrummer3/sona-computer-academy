@@ -410,3 +410,77 @@ textarea {
 input[type="file"] {
   min-height: 48px;
 }
+
+.check-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 10px 0;
+}
+
+.check-row input[type="checkbox"] {
+  width: 28px;
+  height: 28px;
+}
+
+.check-row .help-text {
+  grid-column: 2;
+  margin: 0;
+  font-size: 0.9em;
+}
+
+.kb-capture {
+  border: 3px dashed currentColor;
+  border-radius: 10px;
+  padding: 16px;
+  min-height: 96px;
+  margin-top: 10px;
+}
+
+.kb-capture:focus {
+  outline: 4px solid #1a73e8;
+  outline-offset: 3px;
+}
+
+.ach-list {
+  list-style: none;
+  padding: 0;
+}
+
+.ach-list .ach {
+  margin: 8px 0;
+  line-height: 1.5;
+}
+
+.ach-list .ach.earned {
+  font-weight: 600;
+}
+
+.kb-guide {
+  line-height: 1.6;
+  border-left: 4px solid currentColor;
+  padding-left: 10px;
+}
+
+.mt-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.mt-answer {
+  text-align: left;
+  min-height: 48px;
+  white-space: normal;
+}
+
+.study-guide h3 {
+  margin-top: 24px;
+}
+
+.study-guide .sg-lecture {
+  font-weight: 600;
+  margin-bottom: 2px;
+}

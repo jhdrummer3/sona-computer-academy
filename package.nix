@@ -4,7 +4,7 @@
 
 stdenv.mkDerivation {
   pname = "sona-computer-academy";
-  version = "1.1.0";
+  version = "1.2.0";
   src = lib.cleanSource ./.;
   nativeBuildInputs = [ wrapGAppsHook3 gobject-introspection ];
   buildInputs = [
@@ -21,7 +21,7 @@ stdenv.mkDerivation {
     runHook preInstall
     d=$out/share/sona-computer-academy
     mkdir -p $d/www $d/linux $out/bin
-    cp www/course_data.js www/sounds.js www/accounts.js $d/www/
+    cp www/course_data.js www/sounds.js www/accounts.js www/keyboard.js www/achievements.js www/study.js $d/www/
     cp linux/main.js linux/speak_helper.py linux/app_voices.py $d/linux/
     cat > $out/bin/sona-computer-academy <<SH
 #!${stdenv.shell}

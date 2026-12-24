@@ -1,6 +1,6 @@
 {
   "name": "sona-computer-academy",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Basic to advanced Windows, Linux (Sona OS), and IT Computer Course for blind and sighted learners",
   "main": "main.js",
   "license": "AGPL-3.0-or-later"

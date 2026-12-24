@@ -71,4 +71,18 @@ assert(A.hasProgress({ completedLectures: { a: true } }) && !A.hasProgress(A.new
 const rm = A.removeLearner(acc, "Carol", "");
 assert(rm.ok && !acc.learners.Carol);
 
+// Sign In and Save Progress settings.
+assert.deepStrictEqual(A.SIGN_IN_DEFAULTS, { askAtStart: false, remindGuest: true, sayWhenSaved: false });
+const k1 = A.progressKey({ learnerName: "A", completedLectures: { x: true } });
+assert.strictEqual(k1, A.progressKey({ learnerName: "B", completedLectures: { x: true }, view: "home" }), "progressKey ignores names and screen state");
+assert.notStrictEqual(k1, A.progressKey({ completedLectures: { x: true, y: true } }));
+const D = A.SIGN_IN_DEFAULTS;
+assert.strictEqual(A.saveNotice(D, true, false, false), "", "nothing new, nothing said");
+assert.strictEqual(A.saveNotice(D, true, true, false), "", "saved message is off by default");
+assert.strictEqual(A.saveNotice(Object.assign({}, D, { sayWhenSaved: true }), true, true, false), "Progress saved.");
+assert(A.saveNotice(D, false, true, false).indexOf("guest") !== -1, "a guest is reminded");
+assert.strictEqual(A.saveNotice(D, false, true, true), "", "a guest is reminded only once");
+assert.strictEqual(A.saveNotice(Object.assign({}, D, { remindGuest: false }), false, true, false), "", "reminder can be turned off");
+assert(A.saveNotice({}, false, true, false), "old settings files still remind guests");
+
 console.log("ACCOUNT TESTS PASSED");

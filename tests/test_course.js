@@ -4,8 +4,8 @@ const assert = require("assert");
 const course = require("../www/course_data.js");
 const sounds = require("../www/sounds.js");
 
-assert.strictEqual(course.LEVELS.length, 4, "Expected 4 difficulty levels");
-assert.strictEqual(course.MODULES.length, 14, "Expected 14 modules");
+assert.strictEqual(course.LEVELS.length, 9, "Expected 4 difficulty levels plus the Linux, Mac, Screen Reader, Typing, and History courses");
+assert.strictEqual(course.MODULES.length, 32, "Expected 32 modules");
 
 const levelSeen = new Set();
 const seenQuestionIds = new Set();
@@ -37,9 +37,9 @@ for (const mod of course.MODULES) {
   }
 }
 
-assert.strictEqual(levelSeen.size, 4, "All 4 levels must be covered");
-assert.strictEqual(totalLectures, 42, "Expected 42 lectures total");
-assert.strictEqual(totalQuiz, 84, "Expected 84 module quiz questions");
+assert.strictEqual(levelSeen.size, 9, "All 9 levels and courses must be covered");
+assert.strictEqual(totalLectures, 96, "Expected 96 lectures total");
+assert.strictEqual(totalQuiz, 192, "Expected 192 module quiz questions");
 
 assert.strictEqual(course.IT_QUESTIONS.length, 36, "Expected 36 IT questions");
 for (const q of course.IT_QUESTIONS) {
@@ -59,7 +59,29 @@ assert(course.LAB_TASKS.length >= 16, "Expected >= 16 Command Lab tasks");
 assert(course.checkLabCommand(course.LAB_TASKS[0], "  IPCONFIG   /ALL "), "checkLabCommand should normalize case/spaces");
 assert(!course.checkLabCommand(course.LAB_TASKS[0], "wrong command"), "checkLabCommand must reject invalid command");
 
-assert(course.FLASHCARDS.length >= 32, "Expected >= 32 flashcards");
+assert(course.FLASHCARDS.length >= 56, "Expected >= 56 flashcards");
+
+// Linux Course and Mac Course
+for (const courseId of ["linux-course", "mac-course"]) {
+  assert(course.LEVELS.some(l => l.id === courseId), `Missing level ${courseId}`);
+  const mods = course.MODULES.filter(m => m.level === courseId);
+  assert.strictEqual(mods.length, 3, `${courseId} should have 3 modules`);
+  for (const m of mods) {
+    for (const lec of m.lectures) {
+      for (const cmd of lec.commands) assert(cmd.mac, `Lecture ${lec.id} command needs a mac field`);
+    }
+  }
+}
+assert(course.MODULES.filter(m => m.level === "mac-course").every(m => m.platform === "Mac"), "Mac Course modules use the Mac platform");
+for (const courseId of ["screen-readers", "typing", "history"]) {
+  const mods = course.MODULES.filter(m => m.level === courseId);
+  assert.strictEqual(mods.length, 4, `${courseId} should have 4 modules`);
+  for (const m of mods) for (const lec of m.lectures) for (const cmd of lec.commands) assert(cmd.mac, `Lecture ${lec.id} command needs a mac field`);
+}
+const nums = course.MODULES.map(m => m.number);
+assert.strictEqual(new Set(nums).size, nums.length, "Module numbers must be unique");
+const lecIds = course.MODULES.flatMap(m => m.lectures.map(l => l.id));
+assert.strictEqual(new Set(lecIds).size, lecIds.length, "Lecture ids must be unique");
 
 // Progress tests
 const p0 = course.computeProgress({});

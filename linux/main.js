@@ -16,8 +16,11 @@ try {
   Gst = null;
 }
 
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const ACCOUNT_PAGE = 7;
+const KEYBOARD_PAGE = 8;
+const FLASHCARDS_PAGE = 3;
+const STUDY_PAGE = 9;
 const APP_ID = "org.sona.ComputerAcademy";
 const NAME = "Sona Computer Academy";
 const HERE = GLib.path_get_dirname(System.programPath || System.programInvocationName);
@@ -29,9 +32,12 @@ function readText(path) {
 }
 
 const NS = (0, eval)(
-  ["course_data.js", "sounds.js", "accounts.js"].map(f => readText(GLib.build_filenamev([WWW, f]))).join("\n;\n") +
+  ["course_data.js", "sounds.js", "accounts.js", "keyboard.js", "achievements.js", "study.js"].map(f => readText(GLib.build_filenamev([WWW, f]))).join("\n;\n") +
   "\n;({ LEVELS, MODULES, IT_QUESTIONS, TRANSLATOR_ITEMS, LAB_TASKS, FLASHCARDS, getModule, checkLabCommand, computeProgress, SOUND_NAMES, makeSound, wavBytes, " +
-  "newProgress, hasProgress, pickProgress, applyProgress, mergeProgress, fixAccounts, learnerNames, findLearner, needsPassword, checkPassword, createLearner, changePassword, makeBackup, readBackup, backupFileName, spokenTime })"
+  "newProgress, hasProgress, pickProgress, applyProgress, mergeProgress, fixAccounts, learnerNames, findLearner, needsPassword, checkPassword, createLearner, changePassword, makeBackup, readBackup, backupFileName, spokenTime, SIGN_IN_DEFAULTS, progressKey, saveNotice, betterTyping, " +
+  "KEY_GROUPS, KEYS, TOUR_ORDER, TYPING_DRILLS, findKeyByHardware, getKey, getDrill, describeKey, tourPrompt, scoreTyping, typingFeedback, TYPING_QUIZZES, makeTypingQuiz, gradeTypingRound, quizStars, typingQuizSummary, typingQuizRoundText, betterQuiz, SENTENCE_LESSONS, PRACTICE_SETS, getPracticeSet, practiceSetOf, nextPracticeItem, " +
+  "computeAchievements, earnedAchievementIds, newAchievements, achievementMessage, achievementSummary, achievementLine, courseAchievements, " +
+  "STUDY_COURSES, buildStudyGuide, studyGuideText, MATCH_SIZES, makeMatchRound, pickMatch, matchStars, matchPromptText, matchSummary })"
 );
 
 if (ARGV.indexOf("--headless-check") !== -1) {
@@ -68,7 +74,7 @@ function screenReaderRunning() {
 function loadState() {
   let d = {};
   try { d = JSON.parse(readText(FILE)); } catch (e) { /* fresh */ }
-  const settings = Object.assign({}, DEFAULTS, d.settings || {});
+  const settings = Object.assign({}, DEFAULTS, NS.SIGN_IN_DEFAULTS, d.settings || {});
   if (settings.speakMenus === null) settings.speakMenus = !screenReaderRunning();
   let acc = NS.fixAccounts(d);
   if (!d.learners && NS.hasProgress(d)) {
@@ -79,6 +85,8 @@ function loadState() {
   }
   // A learner with a password must type it again each time the app opens.
   if (acc.current && NS.needsPassword(acc, acc.current)) acc.current = null;
+  // Setting "Ask who is learning each time the app opens": start with nobody signed in.
+  if (acc.current && settings.askAtStart) acc.current = null;
   const data = { settings, learners: acc.learners, current: acc.current, lastSaved: "" };
   NS.applyProgress(data, acc.current ? acc.learners[acc.current].progress : NS.newProgress(""), acc.current || "");
   if (acc.current) data.lastSaved = acc.learners[acc.current].savedAt || "";
@@ -167,6 +175,18 @@ class AcademyWin {
   constructor(app) {
     this.data = loadState();
     this.settings = this.data.settings;
+    this.savedKey = NS.progressKey(this.data);
+    this.guestReminded = false;
+    this.switching = false;
+    this.lastNotice = "";
+    this.earnedIds = NS.earnedAchievementIds(this.data);
+    this.lastAchievement = "";
+    this.kbMode = null; // null | "explore" | "tour"
+    this.kbHeld = new Set();
+    this.kbEscAt = 0;
+    this.tourIdx = 0;
+    this.drill = null;
+    this.drillStart = 0;
     this.speaker = new Speaker();
     this.audio = new Audio(this.settings);
     this.win = new Gtk.ApplicationWindow({ application: app, title: NAME, default_width: 1080, default_height: 780 });
@@ -221,14 +241,24 @@ class AcademyWin {
     this.notebook.append_page(this.buildProgressTab(), new Gtk.Label({ label: "Progress" }));
     this.notebook.append_page(this.buildSettingsTab(), new Gtk.Label({ label: "Settings" }));
     this.notebook.append_page(this.buildAccountTab(), new Gtk.Label({ label: "Sign In and Save" }));
+    this.notebook.append_page(this.buildKeyboardTab(), new Gtk.Label({ label: "Keyboard" }));
+    this.notebook.append_page(this.buildStudyGuideTab(), new Gtk.Label({ label: "Study Guide" }));
 
     this.notebook.connect("switch-page", (_nb, _page, num) => {
       this.audio.play("nav");
       if (num === 5) this.refreshProgressTab();
       if (num === ACCOUNT_PAGE) this.refreshAccountTab();
+      if (num === STUDY_PAGE && this.studyText) this.activeReadText = this.studyText;
+      if (num !== KEYBOARD_PAGE) this.stopKbMode(true);
+      else this.refreshKeyboardTab();
     });
 
     this.win.connect("key-press-event", (_w, ev) => this.onKey(ev));
+    this.win.connect("key-release-event", (_w, ev) => {
+      const [, code] = ev.get_keycode();
+      this.kbHeld.delete(code);
+      return !!this.kbMode;
+    });
     this.win.connect("set-focus", (_w, w) => this.onFocus(w));
     this.win.connect("delete-event", () => { this.quit(); return false; });
 
@@ -264,6 +294,7 @@ class AcademyWin {
     check(d.current === "Carol" && Object.keys(d.completedLectures).length === 0, "new learner Carol starts fresh");
     this.completeCurrentLecture();
     check(Object.keys(d.completedLectures).length === 1, "Carol finished a lecture");
+    check(this.lastAchievement.indexOf("Achievement unlocked: First Steps") === 0, "Carol unlocks First Steps");
     this.signOut();
     check(d.current === null && Object.keys(d.completedLectures).length === 0, "signed out as guest");
     this.refreshAccountTab();
@@ -279,6 +310,106 @@ class AcademyWin {
     check(saved.indexOf('"pw"') === -1 && JSON.parse(saved).learners.Carol.hash.length === 64, "password stored only as a fingerprint");
     const again = loadState();
     check(again.current === "Josh" && Object.keys(again.learners).length === 2, "saved file loads again");
+    // Sign In and Save Progress settings
+    check(this.setAcctLbl.get_text().indexOf("Signed in as Josh") === 0, "Settings shows who is signed in");
+    this.chkSayWhenSaved.set_active(true);
+    this.selectModule(NS.MODULES[1], 0); this.completeCurrentLecture();
+    check(this.lastNotice === "Progress saved.", "says Progress saved when that setting is on");
+    this.chkSayWhenSaved.set_active(false);
+    this.selectModule(NS.MODULES[1], 1); this.completeCurrentLecture();
+    check(this.lastNotice === "", "quiet when that setting is off");
+    this.chkAskAtStart.set_active(true);
+    check(loadState().current === null, "ask at start opens with nobody signed in");
+    this.chkAskAtStart.set_active(false);
+    check(loadState().current === "Josh", "without it, Josh stays signed in");
+    this.signOut();
+    this.selectModule(NS.MODULES[2], 0); this.completeCurrentLecture();
+    check(this.lastNotice.indexOf("guest") !== -1, "a guest is reminded to sign in");
+    this.selectModule(NS.MODULES[2], 1); this.completeCurrentLecture();
+    check(this.lastNotice === "", "the guest is reminded only once");
+    for (const [courseId, word] of [["linux-course", "Linux Course"], ["mac-course", "Mac Course"]]) {
+      this.levelCombo.set_active_id(courseId);
+      const rows = this.modList.get_children();
+      check(rows.length === 3 && rows.every(r => r._mod.title.indexOf(word) === 0), word + " lists its 3 modules");
+    }
+    this.levelCombo.set_active_id("history");
+    check(this.modList.get_children().length === 4 && this.modList.get_children()[0]._mod.title.indexOf("History 1") === 0, "History of Computers Course lists its 4 modules");
+    this.selectModule(NS.getModule("mac-course-start"), 1);
+    check(this.activeReadText.indexOf("VoiceOver") !== -1 && this.activeReadText.indexOf("  Mac:     Command+F5") !== -1, "Mac lecture shows Mac commands");
+    this.levelCombo.set_active_id("all");
+    // Keyboard page: Guided Tour, Key Explorer, and Typing Practice (keycodes are evdev + 8).
+    check(NS.KEYS.length >= 100 && NS.findKeyByHardware(33 + 8).id === "key-f", "keyboard guide finds keys by hardware code");
+    this.startTour(true);
+    check(this.kbMode === "tour" && this.notebook.get_current_page() === KEYBOARD_PAGE && this.tourIdx === 0, "tour starts at F on the Keyboard page");
+    this.handleKbKey(33 + 8, 0);
+    check(this.tourIdx === 1 && this.data.keysFound["key-f"], "pressing F goes on to J");
+    this.handleKbKey(30 + 8, 0);
+    check(this.tourIdx === 1 && this.kbInfoLbl.get_text().indexOf("That was A") === 0, "a wrong key is named and the tour waits");
+    this.handleKbKey(1 + 8, 0); this.handleKbKey(57 + 8, 0);
+    check(this.tourIdx === 2 && this.kbMode === "tour", "Escape then Space skips a key");
+    this.handleKbKey(1 + 8, 0); this.handleKbKey(1 + 8, 0);
+    check(this.kbMode === null, "Escape twice stops the tour");
+    this.startKbMode("explore");
+    this.handleKbKey(15 + 8, Gdk.ModifierType.CONTROL_MASK);
+    check(this.kbInfoLbl.get_text().indexOf("You held Control with it. Tab.") === 0, "Key Explorer describes Control+Tab");
+    this.handleKbKey(1 + 8, 0); this.handleKbKey(1 + 8, 0);
+    check(this.kbMode === null, "Escape twice stops the Key Explorer");
+    this.drillCombo.set_active_id("drill-home-left");
+    this.drillEntry.set_text(NS.getDrill("drill-home-left").text);
+    this.drillStart = GLib.get_monotonic_time() - 20000000; // as if typed over 20 seconds
+    this.checkDrill();
+    check(this.data.typingScores["drill-home-left"].accuracy === 100 && this.drillResultLbl.get_text().indexOf("Perfect") !== -1, "typing practice scores a perfect line");
+    check(this.lastAchievement.indexOf("Perfect Typist") !== -1 && this.lastAchievement.indexOf("First Drill") !== -1, "a perfect drill unlocks typing achievements: " + this.lastAchievement);
+    this.refreshProgressTab();
+    check(this.achList.get_children().length === NS.computeAchievements({}).length && this.achSummaryLbl.get_text().indexOf("You have earned") === 0, "Progress tab lists every achievement");
+    this.save();
+    check(this.lastAchievement === "", "nothing new, nothing announced");
+    // Sentence lessons
+    check(NS.SENTENCE_LESSONS.length === 110 && NS.PRACTICE_SETS.length === 12, "110 sentence lessons in 11 stages");
+    this.setCombo.set_active_id("questions");
+    check(this.drill.id === "sentence-questions-1" && this.drillGuideLbl.get_text().indexOf("Question mark (?): hold Left Shift and press the Slash key") !== -1, "a question lesson explains the question mark and where it is");
+    this.drillCombo.set_active_id("sentence-questions-10");
+    this.nextDrill();
+    check(this.drill.id === "sentence-exclamations-1" && this.setCombo.get_active_id() === "exclamations", "Next Lesson goes on to the next stage");
+    // Typing quizzes
+    this.tquizCombo.set_active_id("tq-keys");
+    this.startTypingQuiz();
+    check(this.tquiz && this.tquiz.rounds.length === 10 && this.tquizPromptLbl.get_text().indexOf("Round 1 of 10") === 0, "typing quiz starts at round 1 of 10");
+    for (let i = 0; i < 10; i++) this.submitTypingQuiz(this.tquiz.rounds[this.tquiz.index].answer);
+    check(this.data.typingQuizBest["tq-keys"].stars === 3 && this.tquizResultLbl.get_text().indexOf("Three stars") !== -1, "all 10 right gives three stars and saves the best");
+    check(this.lastAchievement.indexOf("Three Stars") !== -1 && this.lastAchievement.indexOf("Quiz Typist") !== -1 && this.lastAchievement.indexOf("Key Hunter") !== -1, "typing quiz achievements unlock: " + this.lastAchievement);
+    this.tquizCombo.set_active_id("tq-fix");
+    this.startTypingQuiz();
+    const ans = this.tquiz.rounds[0].answer;
+    this.typingQuizHint();
+    this.submitTypingQuiz(ans.toLowerCase().replace(/[.,?]/g, ""));
+    check(this.tquiz.index === 1 && this.tquiz.score === 0 && this.tquizResultLbl.get_text().indexOf("The answer is: " + ans) !== -1, "a wrong Punctuation Detective answer shows the right one");
+    this.submitTypingQuiz(this.tquiz.rounds[1].answer);
+    check(this.tquiz.score > 0 && this.tquiz.score <= 18, "a right answer earns points");
+    this.stopTypingQuiz();
+    check(this.tquiz === null && this.btnTquizStart.get_sensitive(), "Stop Quiz ends the quiz");
+    this.refreshKeyboardTab();
+    const typingCount = NS.computeAchievements({}).filter(a => a.course === "typing").length;
+    check(this.tachList.get_children().length === typingCount && /^You have earned \d+ of \d+ Typing Course achievements\.$/.test(this.tachSummaryLbl.get_text()), "Keyboard page lists the Typing Course achievements");
+    check(this.tachList.get_children()[0].get_child().get_text().indexOf("★ Earned:") === 0, "earned typing achievements come first");
+    // Matching Challenge and Study Guide
+    this.studyCombo.set_active_id("typing");
+    check(this.studyText.indexOf("Study Guide: Typing and Keyboard Course") === 0 && this.studyText.indexOf("Know this for the quiz:") !== -1 && this.studyText.indexOf("Answer: Command") !== -1 && this.studyText.indexOf("Commands to know:") !== -1, "study guide has key points, commands, and quiz answers");
+    this.studyCombo.set_active_id("history");
+    this.practiceStudyCourse();
+    check(this.notebook.get_current_page() === FLASHCARDS_PAGE && this.matchCourseCombo.get_active_id() === "history", "Practice Matching opens the Flashcards page with the course chosen");
+    this.matchSizeCombo.set_active_id("easy");
+    this.startMatch();
+    check(this.match && this.match.pairs.length === 4 && this.matchAnswerBox.get_children().length === 4, "an easy round has 4 questions and 4 answer buttons");
+    const wrong = this.match.answers.find(a => a !== this.match.pairs[0].a);
+    this.chooseMatch(wrong);
+    check(this.match.index === 0 && this.matchResultLbl.get_text().indexOf("Try once more") !== -1, "a wrong pick gives a second try");
+    this.chooseMatch(this.match.pairs[0].a);
+    check(this.match.index === 1 && this.match.score === 5 && this.matchAnswerBox.get_children().length === 3, "a second-try match earns 5 and removes the answer");
+    while (this.match) this.chooseMatch(this.match.pairs[this.match.index].a);
+    check(this.data.matchBest.history && this.data.matchBest.history.stars === 2 && this.matchResultLbl.get_text().indexOf("Round finished") !== -1, "the round finishes, saves the best, and gives two stars for one mistake");
+    check(this.lastAchievement.indexOf("Match Maker") !== -1, "Match Maker unlocks: " + this.lastAchievement);
+    this.notebook.set_current_page(0);
     print("SELFTEST " + (out.some(l => l.startsWith("FAIL")) ? "FAILED" : "PASSED") + "\n" + out.join("\n"));
     this.quit();
   }
@@ -287,6 +418,20 @@ class AcademyWin {
   // A guest's progress is not written to disk.
   save() {
     const d = this.data;
+    // Tell the learner about the save if the Sign In and Save settings ask for it.
+    const key = NS.progressKey(d);
+    const changed = key !== this.savedKey && !this.switching;
+    this.savedKey = key;
+    this.lastNotice = NS.saveNotice(this.settings, !!d.current, changed, this.guestReminded);
+    if (this.lastNotice) {
+      if (!d.current) this.guestReminded = true;
+      this.noticeLater(this.lastNotice);
+    }
+    // Achievements: celebrate any that this change unlocked (not when switching learners).
+    const fresh = changed ? NS.newAchievements(this.earnedIds, d) : [];
+    this.earnedIds = NS.earnedAchievementIds(d);
+    this.lastAchievement = NS.achievementMessage(fresh);
+    if (this.lastAchievement) this.celebrateLater(this.lastAchievement);
     if (d.current && d.learners[d.current]) {
       d.lastSaved = new Date().toISOString();
       d.learners[d.current].progress = NS.pickProgress(d, d.current);
@@ -370,6 +515,15 @@ class AcademyWin {
   }
 
   onKey(ev) {
+    if (this.kbMode) {
+      // Key Explorer and Guided Tour hear every key. Escape twice leaves.
+      const [, code] = ev.get_keycode();
+      const [, mods] = ev.get_state();
+      if (this.kbHeld.has(code)) return true; // a held key repeating
+      this.kbHeld.add(code);
+      this.handleKbKey(code, mods);
+      return true;
+    }
     const [, key] = ev.get_keyval();
     const [, state] = ev.get_state();
     const ctrl = (state & Gdk.ModifierType.CONTROL_MASK) !== 0;
@@ -412,7 +566,7 @@ class AcademyWin {
     left.set_size_request(330, -1);
 
     this.levelCombo = new Gtk.ComboBoxText();
-    this.levelCombo.append("all", "All Levels (12 Modules)");
+    this.levelCombo.append("all", `All Levels and Courses (${NS.MODULES.length} Modules)`);
     for (const l of NS.LEVELS) this.levelCombo.append(l.id, l.name);
     this.levelCombo.set_active(0);
     accName(this.levelCombo, "Filter course level", null);
@@ -511,9 +665,10 @@ class AcademyWin {
     let text = `${lec.title} (${lec.duration})\nPlatform: ${mod.platform}\n\n${lec.body}\n\nKEY TAKEAWAYS:\n`;
     for (const tk of lec.takeaways) text += `• ${tk}\n`;
     if (lec.commands && lec.commands.length) {
-      text += `\nCOMMANDS (WINDOWS / LINUX / SONA OS):\n`;
+      const hasMac = lec.commands.some(c => c.mac);
+      text += hasMac ? `\nCOMMANDS (WINDOWS / LINUX / SONA OS / MAC):\n` : `\nCOMMANDS (WINDOWS / LINUX / SONA OS):\n`;
       for (const c of lec.commands) {
-        text += `- ${c.label}\n  Windows: ${c.windows}\n  Linux:   ${c.linux}\n  Sona OS: ${c.sona}\n`;
+        text += `- ${c.label}\n  Windows: ${c.windows}\n  Linux:   ${c.linux}\n  Sona OS: ${c.sona}\n` + (c.mac ? `  Mac:     ${c.mac}\n` : "");
       }
     }
     this.lecTextView.get_buffer().set_text(text, -1);
@@ -719,6 +874,7 @@ class AcademyWin {
     for (const c of NS.FLASHCARDS) if (decks.indexOf(c.deck) === -1) decks.push(c.deck);
     for (const d of decks) this.deckCombo.append(d, d === "All" ? `All Decks (${NS.FLASHCARDS.length} cards)` : d);
     this.deckCombo.set_active(0);
+    accName(this.deckCombo, "Flashcard deck", null);
     this.deckCombo.connect("changed", () => {
       this.cardDeck = this.deckCombo.get_active_id() || "All";
       this.cardIdx = 0;
@@ -738,7 +894,181 @@ class AcademyWin {
     row.pack_start(this.mkBtn("Previous Card", () => { const cards = this.deckCards(); this.cardIdx = (this.cardIdx - 1 + cards.length) % cards.length; this.cardFlipped = false; this.refreshFlashcard(); }, null), false, false, 0);
     row.pack_start(this.mkBtn("Got It / Next", () => this.nextFlashcard(), null), false, false, 0);
     box.pack_start(row, false, false, 0);
+
+    // Matching Challenge
+    const mc = this.mkSection(box, "Matching Challenge");
+    mc.pack_start(new Gtk.Label({ xalign: 0, wrap: true, label: "Study for each course's quizzes by matching its quiz questions to their answers. A first-try match earns 10 points plus a streak bonus, a second try earns 5, and after two misses you hear the right answer. No mistakes earns three stars." }), false, false, 0);
+    const mRow = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
+    const mLbl = new Gtk.Label({ label: "C_ourse:", use_underline: true, xalign: 0 });
+    this.matchCourseCombo = new Gtk.ComboBoxText({ hexpand: true });
+    mLbl.set_mnemonic_widget(this.matchCourseCombo);
+    accName(this.matchCourseCombo, "Course to match", null);
+    const zLbl = new Gtk.Label({ label: "Le_vel:", use_underline: true, xalign: 0 });
+    this.matchSizeCombo = new Gtk.ComboBoxText();
+    zLbl.set_mnemonic_widget(this.matchSizeCombo);
+    accName(this.matchSizeCombo, "Matching level", "Easy 4 pairs, Medium 6, Hard 8");
+    for (const z of NS.MATCH_SIZES) this.matchSizeCombo.append(z.id, z.name);
+    this.matchSizeCombo.set_active_id("medium");
+    mRow.pack_start(mLbl, false, false, 0);
+    mRow.pack_start(this.matchCourseCombo, true, true, 0);
+    mRow.pack_start(zLbl, false, false, 0);
+    mRow.pack_start(this.matchSizeCombo, false, false, 0);
+    mc.pack_start(mRow, false, false, 0);
+    const msRow = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
+    this.btnMatchStart = this.mkBtn("Start Matching", () => this.startMatch(), "Start a round for the chosen course and level");
+    this.btnMatchStop = this.mkBtn("Stop Round", () => this.stopMatch(), null);
+    msRow.pack_start(this.btnMatchStart, false, false, 0);
+    msRow.pack_start(this.btnMatchStop, false, false, 0);
+    mc.pack_start(msRow, false, false, 0);
+    this.matchPromptLbl = new Gtk.Label({ label: "", xalign: 0, wrap: true, selectable: true });
+    accName(this.matchPromptLbl, "Matching question", null);
+    mc.pack_start(this.matchPromptLbl, false, false, 0);
+    this.matchAnswerBox = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 6 });
+    mc.pack_start(this.matchAnswerBox, false, false, 0);
+    this.matchResultLbl = new Gtk.Label({ label: "", xalign: 0, wrap: true, selectable: true });
+    mc.pack_start(this.matchResultLbl, false, false, 0);
+    this.fillMatchCourses();
+    this.btnMatchStop.set_sensitive(false);
+
+    const scroll = new Gtk.ScrolledWindow({ hscrollbar_policy: Gtk.PolicyType.NEVER });
+    scroll.add(box);
+    return scroll;
+  }
+
+  fillMatchCourses() {
+    const keep = this.matchCourseCombo.get_active_id() || NS.LEVELS[0].id;
+    const best = this.data.matchBest || {};
+    this.matchCourseCombo.remove_all();
+    for (const l of NS.LEVELS) {
+      const b = best[l.id];
+      this.matchCourseCombo.append(l.id, l.name + (b ? ` — best ${b.score} points, ${b.stars} ${b.stars === 1 ? "star" : "stars"}` : ""));
+    }
+    this.matchCourseCombo.set_active_id(keep);
+  }
+
+  matchSay(text, sound) {
+    this.statusLbl.set_text(text);
+    this.activeReadText = text;
+    if (sound) this.audio.play(sound);
+    this.say(text, true);
+  }
+
+  startMatch(rnd) {
+    const course = this.matchCourseCombo.get_active_id() || NS.LEVELS[0].id;
+    this.match = NS.makeMatchRound(course, this.matchSizeCombo.get_active_id() || "medium", rnd);
+    this.matchResultLbl.set_text("");
+    this.btnMatchStart.set_sensitive(false);
+    this.btnMatchStop.set_sensitive(true);
+    this.matchCourseCombo.set_sensitive(false);
+    this.matchSizeCombo.set_sensitive(false);
+    this.showMatch("Matching Challenge. ");
+  }
+
+  showMatch(before) {
+    for (const ch of this.matchAnswerBox.get_children()) this.matchAnswerBox.remove(ch);
+    const m = this.match;
+    const text = NS.matchPromptText(m);
+    this.matchPromptLbl.set_text(text);
+    m.answers.forEach((a, i) => {
+      const b = this.mkBtn(`${i + 1}. ${a}`, () => this.chooseMatch(a), "Match this answer to the question");
+      b.get_child().set_line_wrap(true);
+      b.get_child().set_xalign(0);
+      this.matchAnswerBox.pack_start(b, false, false, 0);
+    });
+    this.matchAnswerBox.show_all();
+    this.matchSay((before || "") + text, null);
+    const first = this.matchAnswerBox.get_children()[0];
+    if (first) first.grab_focus();
+  }
+
+  chooseMatch(answer) {
+    if (!this.match) return;
+    const res = NS.pickMatch(this.match, answer);
+    if (!res) return;
+    this.matchResultLbl.set_text(res.message);
+    if (!res.done) {
+      this.audio.play(res.correct ? "correct" : "wrong");
+      if (res.moved) this.showMatch(res.message + " ");
+      else this.matchSay(res.message + " " + NS.matchPromptText(this.match), null);
+      return;
+    }
+    const m = this.match;
+    const stars = NS.matchStars(m);
+    const best = this.data.matchBest || (this.data.matchBest = {});
+    const old = best[m.levelId];
+    best[m.levelId] = NS.betterQuiz(old, { score: m.score, stars });
+    const newBest = !old || best[m.levelId].score !== old.score || best[m.levelId].stars !== old.stars;
+    this.save();
+    const summary = NS.matchSummary(m) + (newBest ? " That is your best for this course." : "");
+    this.endMatch();
+    this.matchPromptLbl.set_text(summary);
+    this.matchResultLbl.set_text(res.message + " " + summary);
+    this.matchSay(res.message + " " + summary, stars === 3 ? "course_complete" : "module_complete");
+    this.btnMatchStart.grab_focus();
+  }
+
+  endMatch() {
+    this.match = null;
+    for (const ch of this.matchAnswerBox.get_children()) this.matchAnswerBox.remove(ch);
+    this.btnMatchStart.set_sensitive(true);
+    this.btnMatchStop.set_sensitive(false);
+    this.matchCourseCombo.set_sensitive(true);
+    this.matchSizeCombo.set_sensitive(true);
+    this.fillMatchCourses();
+  }
+
+  stopMatch() {
+    if (!this.match) return;
+    this.endMatch();
+    this.matchPromptLbl.set_text("");
+    this.matchSay("Round stopped. Press Start Matching to try again.", "nav");
+    this.btnMatchStart.grab_focus();
+  }
+
+  // ---- Tab 10: Study Guide ----
+  buildStudyGuideTab() {
+    const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 8, margin: 12 });
+    const title = new Gtk.Label({ label: "Study Guides", xalign: 0 });
+    title.get_style_context().add_class("title");
+    box.pack_start(title, false, false, 0);
+    box.pack_start(new Gtk.Label({ xalign: 0, wrap: true, label: "A study guide for every course: each module's summary, key points, commands to know, and every quiz question with its answer and why. Read it with the arrow keys, hear it aloud, then practice with the Matching Challenge." }), false, false, 0);
+    const row = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
+    const lbl = new Gtk.Label({ label: "_Course:", use_underline: true, xalign: 0 });
+    this.studyCombo = new Gtk.ComboBoxText({ hexpand: true });
+    lbl.set_mnemonic_widget(this.studyCombo);
+    accName(this.studyCombo, "Course study guide", null);
+    for (const l of NS.LEVELS) this.studyCombo.append(l.id, l.name);
+    this.studyCombo.connect("changed", () => this.showStudyGuide());
+    row.pack_start(lbl, false, false, 0);
+    row.pack_start(this.studyCombo, true, true, 0);
+    box.pack_start(row, false, false, 0);
+    const bRow = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
+    bRow.pack_start(this.mkBtn("Read Study Guide Aloud", () => this.say(this.studyText, true), "Alt+R also reads it; Escape stops speech"), false, false, 0);
+    bRow.pack_start(this.mkBtn("Practice Matching for This Course", () => this.practiceStudyCourse(), "Go to the Matching Challenge on the Flashcards page with this course chosen"), false, false, 0);
+    box.pack_start(bRow, false, false, 0);
+    this.studyView = new Gtk.TextView({ editable: false, wrap_mode: Gtk.WrapMode.WORD, cursor_visible: true });
+    accName(this.studyView, "Study guide", "Use the arrow keys to read line by line");
+    const sc = new Gtk.ScrolledWindow();
+    sc.add(this.studyView);
+    box.pack_start(sc, true, true, 0);
+    this.studyCombo.set_active(0);
     return box;
+  }
+
+  showStudyGuide() {
+    const id = this.studyCombo.get_active_id();
+    if (!id) return;
+    this.studyText = NS.studyGuideText(id);
+    this.studyView.get_buffer().set_text(this.studyText, -1);
+    this.activeReadText = this.studyText;
+  }
+
+  practiceStudyCourse() {
+    const id = this.studyCombo.get_active_id();
+    this.matchCourseCombo.set_active_id(id);
+    this.notebook.set_current_page(FLASHCARDS_PAGE);
+    this.btnMatchStart.grab_focus();
+    this.matchSay("Matching Challenge for " + NS.LEVELS.find(l => l.id === id).name + ". Choose a level and press Start Matching.", "nav");
   }
 
   deckCards() {
@@ -861,7 +1191,19 @@ class AcademyWin {
     this.progDetailLbl = new Gtk.Label({ label: "", xalign: 0, wrap: true });
     box.pack_start(this.progDetailLbl, false, false, 0);
     box.pack_start(this.mkBtn("Play Congratulatory Fanfare", () => this.announce("Playing course victory fanfare!", "course_complete"), null), false, false, 0);
-    return box;
+
+    // Achievements
+    const ach = this.mkSection(box, "Achievements");
+    this.achSummaryLbl = new Gtk.Label({ label: "", xalign: 0, wrap: true });
+    ach.pack_start(this.achSummaryLbl, false, false, 0);
+    this.achList = new Gtk.ListBox();
+    this.achList.set_selection_mode(Gtk.SelectionMode.NONE);
+    accName(this.achList, "Achievements", "Earned achievements come first. Use the arrow keys to read each one.");
+    ach.pack_start(this.achList, false, false, 0);
+
+    const scroll = new Gtk.ScrolledWindow({ hscrollbar_policy: Gtk.PolicyType.NEVER });
+    scroll.add(box);
+    return scroll;
   }
 
   refreshProgressTab() {
@@ -874,6 +1216,18 @@ class AcademyWin {
       `Flashcard decks completed: ${p.completedDecks} of ${p.totalDecks}\n` +
       `Best IT Practice Exam score: ${p.itBestScore}%`
     );
+    if (!this.achList) return;
+    const all = NS.computeAchievements(this.data);
+    this.achSummaryLbl.set_text(NS.achievementSummary(this.data));
+    for (const ch of this.achList.get_children()) this.achList.remove(ch);
+    for (const a of all.filter(x => x.earned).concat(all.filter(x => !x.earned))) {
+      const text = NS.achievementLine(a);
+      const row = new Gtk.ListBoxRow();
+      row.add(new Gtk.Label({ label: (a.earned ? "★ " : "") + text, xalign: 0, wrap: true, margin: 4 }));
+      accName(row, text, a.group);
+      this.achList.add(row);
+    }
+    this.achList.show_all();
   }
 
   // ---- Tab 7: Settings ----
@@ -892,7 +1246,37 @@ class AcademyWin {
     box.pack_start(chkMenus, false, false, 0);
 
     box.pack_start(this.mkBtn("Test Congratulatory Sound", () => this.announce("Congratulations!", "module_complete"), null), false, false, 0);
-    return box;
+
+    // Sign In and Save Progress settings
+    const sv = this.mkSection(box, "Sign In and Save Progress");
+    this.setAcctLbl = new Gtk.Label({ label: "", xalign: 0, wrap: true, selectable: true });
+    sv.pack_start(this.setAcctLbl, false, false, 0);
+    const mkChk = (label, key, desc, after) => {
+      const c = new Gtk.CheckButton({ label, active: !!this.settings[key] });
+      accName(c, label, desc);
+      c.connect("toggled", () => {
+        this.settings[key] = c.get_active();
+        this.save();
+        this.announce(label + (c.get_active() ? ": on." : ": off."), "nav");
+        if (after) after();
+      });
+      sv.pack_start(c, false, false, 0);
+      return c;
+    };
+    this.chkAskAtStart = mkChk("Ask who is learning each time the app opens", "askAtStart",
+      "Good for a shared computer. The app opens on Sign In and Save with nobody signed in.");
+    this.chkRemindGuest = mkChk("Remind me to sign in when I learn as a guest", "remindGuest",
+      "The first time a guest finishes something, the app says that it is not saved yet.", () => { this.guestReminded = false; });
+    this.chkSayWhenSaved = mkChk("Say \"Progress saved\" after each automatic save", "sayWhenSaved",
+      "Progress always saves by itself after every lecture, quiz, lab and flashcard deck. This only tells you when it happens.");
+    const svRow = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
+    svRow.pack_start(this.mkBtn("Open Sign In and Save", () => this.notebook.set_current_page(ACCOUNT_PAGE), "Sign in, make a learner, change your password, or save a backup"), false, false, 0);
+    svRow.pack_start(this.mkBtn("Save Progress Now", () => this.saveNow(), "Save the signed-in learner's progress right away"), false, false, 0);
+    sv.pack_start(svRow, false, false, 0);
+
+    const scroll = new Gtk.ScrolledWindow({ hscrollbar_policy: Gtk.PolicyType.NEVER });
+    scroll.add(box);
+    return scroll;
   }
 
   // ---- Tab 8: Sign In and Save ----
@@ -1002,12 +1386,43 @@ class AcademyWin {
     }
     this.acctOld.set_sensitive(!!d.current && NS.needsPassword(d, d.current));
     this.headerTitle.set_text(NAME + " — Windows, Linux (Sona OS) & IT" + (d.current ? " — " + d.current : " — Guest"));
+    if (this.setAcctLbl) {
+      this.setAcctLbl.set_text(d.current
+        ? "Signed in as " + d.current + ". Progress saves by itself. Last saved: " + NS.spokenTime(d.lastSaved) + "."
+        : "You are learning as a guest, so your progress is not saved yet.");
+    }
+  }
+
+  // Adds a short note after the message the current action shows (and speaks it after, if speaking is on).
+  noticeLater(msg) {
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+      if (this.closing) return GLib.SOURCE_REMOVE;
+      const old = this.statusLbl.get_text();
+      this.statusLbl.set_text(old && old.indexOf(msg) === -1 ? old + " " + msg : msg);
+      if (this.settings.speech && this.settings.speakMenus) this.speaker.say(msg, false, this.settings.rate);
+      return GLib.SOURCE_REMOVE;
+    });
+  }
+
+  // Says a newly unlocked achievement after the action's own message and sound.
+  celebrateLater(msg) {
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 700, () => {
+      if (this.closing) return GLib.SOURCE_REMOVE;
+      const old = this.statusLbl.get_text();
+      this.statusLbl.set_text(old && old.indexOf(msg) === -1 ? old + " " + msg : msg);
+      this.audio.play("module_complete");
+      this.say(msg, false);
+      if (this.achList) this.refreshProgressTab();
+      this.refreshTypingAchievements();
+      return GLib.SOURCE_REMOVE;
+    });
   }
 
   // Show another learner's progress (or a fresh guest) everywhere in the window.
   useLearner(name) {
     const d = this.data;
     this.save();
+    this.switching = true;
     d.current = name;
     NS.applyProgress(d, name ? d.learners[name].progress : NS.newProgress(""), name || "");
     d.lastSaved = name ? d.learners[name].savedAt || "" : "";
@@ -1018,12 +1433,16 @@ class AcademyWin {
     for (const btn of this.examBtns) btn.set_sensitive(false);
     this.btnExamNext.set_sensitive(false);
     this.save();
+    this.switching = false;
+    this.guestReminded = false;
     this.refreshProgressHeader();
     this.refreshProgressTab();
     this.selectModule(this.selectedModule, this.lectureIdx);
     this.refreshLab();
     this.refreshFlashcard();
     this.refreshAccountTab();
+    if (this.kbInfoLbl) this.refreshKeyboardTab(true);
+    if (this.match) this.endMatch(); else if (this.matchCourseCombo) this.fillMatchCourses();
   }
 
   signIn() {
@@ -1132,7 +1551,437 @@ class AcademyWin {
     this.announce("Backup loaded" + (r.learner ? " from " + r.learner : "") + ". Nothing you had finished was lost. You are now " + p.percent + " percent through the course.", "task_complete");
   }
 
+  // ---- Tab 9: Keyboard (Key Explorer, Guided Keyboard Tour, Typing Practice) ----
+  buildKeyboardTab() {
+    const box = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 12, margin: 14 });
+    const title = new Gtk.Label({ label: "Keyboard: Hear Every Key and Practice Typing", xalign: 0, wrap: true });
+    title.get_style_context().add_class("title");
+    box.pack_start(title, false, false, 0);
+    box.pack_start(new Gtk.Label({ xalign: 0, wrap: true, label:
+      "This page goes with the Typing and Keyboard Course. The Key Explorer and the Guided Tour hear every key you press, so Tab and other keys do not move around while they run. Press Escape twice to stop them. Your screen reader may say the key too, and it may keep a few keys, like Insert, for itself. Keys are described for a standard US keyboard." }), false, false, 0);
+
+    this.kbInfoLbl = new Gtk.Label({ label: "", xalign: 0, wrap: true, selectable: true });
+    accName(this.kbInfoLbl, "Key information", null);
+    box.pack_start(this.kbInfoLbl, false, false, 0);
+
+    const ex = this.mkSection(box, "Key Explorer");
+    ex.pack_start(new Gtk.Label({ xalign: 0, wrap: true, label: "Press any key to hear its name, where it is, what it does, and why it matters. Nothing else happens while the explorer runs." }), false, false, 0);
+    this.btnExplore = this.mkBtn("Start Key Explorer", () => this.startKbMode("explore"), "Then press any key to hear about it. Press Escape twice to stop.");
+    ex.pack_start(this.btnExplore, false, false, 0);
+
+    const tour = this.mkSection(box, "Guided Keyboard Tour");
+    this.tourLbl = new Gtk.Label({ label: "", xalign: 0, wrap: true });
+    tour.pack_start(this.tourLbl, false, false, 0);
+    const tRow = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
+    this.btnTour = this.mkBtn("Start Guided Tour", () => this.startTour(false), "Talks you through every key, starting with the home row. Press Escape then Space to skip a key, Escape twice to stop.");
+    this.btnTourOver = this.mkBtn("Start the Tour Over", () => this.startTour(true), "Start again from the F key");
+    tRow.pack_start(this.btnTour, false, false, 0);
+    tRow.pack_start(this.btnTourOver, false, false, 0);
+    tour.pack_start(tRow, false, false, 0);
+
+    const tp = this.mkSection(box, "Typing Practice and Sentence Lessons");
+    tp.pack_start(new Gtk.Label({ xalign: 0, wrap: true, label: "Start with the warm-up drills, then work through 110 sentence lessons in 11 stages, from simple sentences to compound, complex, and compound-complex sentences, quotations, and web symbols. Every lesson tells you what each punctuation mark is and where its key is." }), false, false, 0);
+    const sRow = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
+    const sLbl = new Gtk.Label({ label: "_Lessons:", use_underline: true, xalign: 0 });
+    this.setCombo = new Gtk.ComboBoxText({ hexpand: true });
+    sLbl.set_mnemonic_widget(this.setCombo);
+    accName(this.setCombo, "Lesson set", "Warm-up drills or one of the 11 sentence stages");
+    this.setCombo.connect("changed", () => {
+      const set = NS.getPracticeSet(this.setCombo.get_active_id());
+      if (!set || this.fillingSets) return;
+      this.setAboutLbl.set_text(set.about);
+      this.fillDrillCombo(set.items[0].id);
+    });
+    sRow.pack_start(sLbl, false, false, 0);
+    sRow.pack_start(this.setCombo, true, true, 0);
+    tp.pack_start(sRow, false, false, 0);
+    this.setAboutLbl = new Gtk.Label({ label: "", xalign: 0, wrap: true });
+    tp.pack_start(this.setAboutLbl, false, false, 0);
+    const dRow = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
+    const dLbl = new Gtk.Label({ label: "Less_on:", use_underline: true, xalign: 0 });
+    this.drillCombo = new Gtk.ComboBoxText({ hexpand: true });
+    dLbl.set_mnemonic_widget(this.drillCombo);
+    accName(this.drillCombo, "Lesson", "Choose a line to practice");
+    this.drillCombo.connect("changed", () => this.selectDrill(this.drillCombo.get_active_id()));
+    dRow.pack_start(dLbl, false, false, 0);
+    dRow.pack_start(this.drillCombo, true, true, 0);
+    tp.pack_start(dRow, false, false, 0);
+    this.drillLineLbl = new Gtk.Label({ label: "", xalign: 0, wrap: true, selectable: true });
+    accName(this.drillLineLbl, "Line to type", null);
+    tp.pack_start(this.drillLineLbl, false, false, 0);
+    this.drillGuideLbl = new Gtk.Label({ label: "", xalign: 0, wrap: true, selectable: true });
+    accName(this.drillGuideLbl, "Punctuation guide", "What each punctuation mark is and where its key is");
+    tp.pack_start(this.drillGuideLbl, false, false, 0);
+    this.drillEntry = this.mkEntry(tp, "_Type the line here, then press Enter:", false, "The timer starts with your first key");
+    this.drillEntry.connect("changed", () => {
+      if (!this.drillStart && this.drillEntry.get_text()) this.drillStart = GLib.get_monotonic_time();
+    });
+    this.drillEntry.connect("activate", () => this.checkDrill());
+    const pRow = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
+    pRow.pack_start(this.mkBtn("Hear the Line", () => this.hearDrill(), "Speak the line with its punctuation, then where each punctuation key is"), false, false, 0);
+    pRow.pack_start(this.mkBtn("Hear the Punctuation", () => this.hearGuide(), "What each punctuation mark in this line is and where its key is"), false, false, 0);
+    pRow.pack_start(this.mkBtn("Check My Typing", () => this.checkDrill(), "Same as pressing Enter in the typing box"), false, false, 0);
+    pRow.pack_start(this.mkBtn("Next Lesson", () => this.nextDrill(), "Go to the next lesson and hear it"), false, false, 0);
+    tp.pack_start(pRow, false, false, 0);
+    this.drillResultLbl = new Gtk.Label({ label: "", xalign: 0, wrap: true, selectable: true });
+    tp.pack_start(this.drillResultLbl, false, false, 0);
+
+    // Typing Quizzes
+    const tq = this.mkSection(box, "Typing Quizzes");
+    tq.pack_start(new Gtk.Label({ xalign: 0, wrap: true, label: "Four quizzes of 10 rounds, from easy to expert. Earn points, speed bonuses, and streak bonuses, and up to three stars. There is no time limit. A hint costs half the points for that round." }), false, false, 0);
+    const qRow = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
+    const qLbl = new Gtk.Label({ label: "_Quiz:", use_underline: true, xalign: 0 });
+    this.tquizCombo = new Gtk.ComboBoxText({ hexpand: true });
+    qLbl.set_mnemonic_widget(this.tquizCombo);
+    accName(this.tquizCombo, "Typing quiz", "Choose a quiz, then press Start Quiz");
+    this.tquizCombo.connect("changed", () => {
+      const q = NS.TYPING_QUIZZES.find(x => x.id === this.tquizCombo.get_active_id());
+      if (q) this.tquizAboutLbl.set_text(q.about);
+    });
+    qRow.pack_start(qLbl, false, false, 0);
+    qRow.pack_start(this.tquizCombo, true, true, 0);
+    tq.pack_start(qRow, false, false, 0);
+    this.tquizAboutLbl = new Gtk.Label({ label: "", xalign: 0, wrap: true });
+    tq.pack_start(this.tquizAboutLbl, false, false, 0);
+    this.btnTquizStart = this.mkBtn("Start Quiz", () => this.startTypingQuiz(), "Start the chosen typing quiz");
+    tq.pack_start(this.btnTquizStart, false, false, 0);
+    this.tquizPromptLbl = new Gtk.Label({ label: "", xalign: 0, wrap: true, selectable: true });
+    accName(this.tquizPromptLbl, "Quiz round", null);
+    tq.pack_start(this.tquizPromptLbl, false, false, 0);
+    this.tquizEntry = this.mkEntry(tq, "Your _answer:", false, "Type your answer and press Enter. In Quiz 1, one key is enough.");
+    this.tquizEntry.connect("changed", () => {
+      const r = this.tquiz && this.tquiz.rounds[this.tquiz.index];
+      if (!this.tquizStart && this.tquizEntry.get_text()) this.tquizStart = GLib.get_monotonic_time();
+      if (r && r.kind === "key" && this.tquizEntry.get_text().length >= 1 && !this.tquizPending) {
+        this.tquizPending = true;
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => { this.tquizPending = false; this.submitTypingQuiz(this.tquizEntry.get_text()); return GLib.SOURCE_REMOVE; });
+      }
+    });
+    this.tquizEntry.connect("activate", () => this.submitTypingQuiz(this.tquizEntry.get_text()));
+    const qbRow = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 8 });
+    this.tquizBtns = [
+      this.mkBtn("Check Answer", () => this.submitTypingQuiz(this.tquizEntry.get_text()), "Same as pressing Enter"),
+      this.mkBtn("Hear Again", () => this.hearTypingQuiz(), "Hear this round again"),
+      this.mkBtn("Hint", () => this.typingQuizHint(), "Get a hint. This round is then worth half the points."),
+      this.mkBtn("Stop Quiz", () => this.stopTypingQuiz(), null)
+    ];
+    for (const b of this.tquizBtns) qbRow.pack_start(b, false, false, 0);
+    tq.pack_start(qbRow, false, false, 0);
+    this.tquizResultLbl = new Gtk.Label({ label: "", xalign: 0, wrap: true, selectable: true });
+    tq.pack_start(this.tquizResultLbl, false, false, 0);
+    this.fillTypingQuizCombo();
+    this.setTypingQuizActive(false);
+
+    // Typing Course Achievements
+    const ta = this.mkSection(box, "Typing Course Achievements");
+    this.tachSummaryLbl = new Gtk.Label({ label: "", xalign: 0, wrap: true });
+    ta.pack_start(this.tachSummaryLbl, false, false, 0);
+    this.tachList = new Gtk.ListBox();
+    this.tachList.set_selection_mode(Gtk.SelectionMode.NONE);
+    accName(this.tachList, "Typing Course achievements", "Earned achievements come first. Use the arrow keys to read each one.");
+    ta.pack_start(this.tachList, false, false, 0);
+
+    this.fillDrillCombo();
+    const scroll = new Gtk.ScrolledWindow({ hscrollbar_policy: Gtk.PolicyType.NEVER });
+    scroll.add(box);
+    return scroll;
+  }
+
+  refreshTypingAchievements() {
+    if (!this.tachList) return;
+    this.tachSummaryLbl.set_text(NS.achievementSummary(this.data, "typing"));
+    for (const ch of this.tachList.get_children()) this.tachList.remove(ch);
+    for (const a of NS.courseAchievements(this.data, "typing")) {
+      const text = NS.achievementLine(a);
+      const row = new Gtk.ListBoxRow();
+      row.add(new Gtk.Label({ label: (a.earned ? "★ " : "") + text, xalign: 0, wrap: true, margin: 4 }));
+      accName(row, text, a.group);
+      this.tachList.add(row);
+    }
+    this.tachList.show_all();
+  }
+
+  fillTypingQuizCombo() {
+    const keep = this.tquizCombo.get_active_id() || NS.TYPING_QUIZZES[0].id;
+    const best = this.data.typingQuizBest || {};
+    this.tquizCombo.remove_all();
+    for (const q of NS.TYPING_QUIZZES) {
+      const b = best[q.id];
+      this.tquizCombo.append(q.id, q.name + (b ? ` — best ${b.score} points, ${b.stars} ${b.stars === 1 ? "star" : "stars"}` : ""));
+    }
+    this.tquizCombo.set_active_id(keep);
+  }
+
+  setTypingQuizActive(on) {
+    this.tquizEntry.set_sensitive(on);
+    for (const b of this.tquizBtns) b.set_sensitive(on);
+    this.tquizCombo.set_sensitive(!on);
+    this.btnTquizStart.set_sensitive(!on);
+  }
+
+  startTypingQuiz(rnd) {
+    const id = this.tquizCombo.get_active_id() || NS.TYPING_QUIZZES[0].id;
+    this.tquiz = NS.makeTypingQuiz(id, rnd);
+    this.tquizStart = 0;
+    this.tquizHint = false;
+    this.tquizResultLbl.set_text("");
+    this.setTypingQuizActive(true);
+    const q = NS.TYPING_QUIZZES.find(x => x.id === id);
+    this.showTypingQuizRound(q.name + ". " + q.about + " ");
+    this.tquizEntry.grab_focus();
+  }
+
+  showTypingQuizRound(before) {
+    const r = this.tquiz.rounds[this.tquiz.index];
+    this.tquizPromptLbl.set_text(`Round ${this.tquiz.index + 1} of ${this.tquiz.rounds.length}: ${r.prompt}`);
+    this.kbSay((before || "") + NS.typingQuizRoundText(this.tquiz), null);
+  }
+
+  hearTypingQuiz() {
+    if (this.tquiz) this.kbSay(NS.typingQuizRoundText(this.tquiz), null);
+    this.tquizEntry.grab_focus();
+  }
+
+  typingQuizHint() {
+    if (!this.tquiz) return;
+    this.tquizHint = true;
+    this.kbSay("Hint: " + this.tquiz.rounds[this.tquiz.index].hint, "nav");
+    this.tquizEntry.grab_focus();
+  }
+
+  submitTypingQuiz(typed) {
+    if (!this.tquiz || this.tquiz.index >= this.tquiz.rounds.length) return;
+    if (!String(typed).trim() && this.tquiz.rounds[this.tquiz.index].kind !== "key") {
+      this.kbSay("Type your answer first. Press Hear Again to hear the round.", "wrong");
+      return;
+    }
+    if (!typed) return;
+    const secs = this.tquizStart ? (GLib.get_monotonic_time() - this.tquizStart) / 1000000 : 1;
+    const res = NS.gradeTypingRound(this.tquiz, typed, secs, this.tquizHint);
+    this.tquizEntry.set_text("");
+    this.tquizStart = 0;
+    this.tquizHint = false;
+    this.tquizResultLbl.set_text(res.message);
+    const sound = res.correct ? (res.streak === 5 || res.streak === 10 ? "task_complete" : "correct") : "wrong";
+    if (!res.done) {
+      this.audio.play(sound);
+      this.showTypingQuizRound(res.message + " ");
+      this.tquizEntry.grab_focus();
+      return;
+    }
+    const q = this.tquiz;
+    const stars = NS.quizStars(q.correct);
+    const best = this.data.typingQuizBest || (this.data.typingQuizBest = {});
+    const old = best[q.id];
+    best[q.id] = NS.betterQuiz(old, { score: q.score, stars });
+    const newBest = !old || best[q.id].score !== old.score || best[q.id].stars !== old.stars;
+    this.save();
+    const summary = NS.typingQuizSummary(q) + (newBest ? " That is your best on this quiz." : "");
+    this.tquizResultLbl.set_text(res.message + " " + summary);
+    this.tquizPromptLbl.set_text(summary);
+    this.setTypingQuizActive(false);
+    this.fillTypingQuizCombo();
+    this.kbSay(res.message + " " + summary, stars === 3 ? "course_complete" : "module_complete");
+    this.btnTquizStart.grab_focus();
+  }
+
+  stopTypingQuiz() {
+    if (!this.tquiz) return;
+    this.tquiz = null;
+    this.setTypingQuizActive(false);
+    this.tquizPromptLbl.set_text("");
+    this.kbSay("Quiz stopped. Press Start Quiz to try again.", "nav");
+    this.btnTquizStart.grab_focus();
+  }
+
+  // Fills both menus. selectId picks a lesson (and its set); otherwise the current lesson stays.
+  fillDrillCombo(selectId) {
+    const keep = selectId || this.drillCombo.get_active_id() || NS.TYPING_DRILLS[0].id;
+    const set = NS.practiceSetOf(keep) || NS.PRACTICE_SETS[0];
+    const scores = this.data.typingScores || {};
+    this.fillingSets = true;
+    this.setCombo.remove_all();
+    for (const st of NS.PRACTICE_SETS) {
+      const done = st.items.filter(d => scores[d.id] && scores[d.id].accuracy >= 90).length;
+      this.setCombo.append(st.id, `${st.name} — ${done} of ${st.items.length} done`);
+    }
+    this.setCombo.set_active_id(set.id);
+    this.fillingSets = false;
+    this.setAboutLbl.set_text(set.about);
+    this.drillCombo.remove_all();
+    for (const d of set.items) {
+      const best = scores[d.id];
+      this.drillCombo.append(d.id, (set.id === "warmup" ? `${d.title} (${d.level})` : `${d.title}: ${d.text}`) + (best ? ` — best ${best.accuracy}%, ${best.wpm} words a minute` : ""));
+    }
+    this.drillCombo.set_active_id(keep);
+  }
+
+  refreshKeyboardTab(withDrills) {
+    const found = Object.keys(this.data.keysFound || {}).filter(id => NS.getKey(id)).length;
+    const next = NS.TOUR_ORDER.findIndex(id => !(this.data.keysFound || {})[id]);
+    this.tourLbl.set_text(`You have found ${found} of ${NS.KEYS.length} keys. ` +
+      (next === -1 ? "You found every key. Start the tour over to practice again." : `The tour continues with ${NS.getKey(NS.TOUR_ORDER[next]).name}.`));
+    if (withDrills) { this.fillDrillCombo(); this.fillTypingQuizCombo(); }
+    this.refreshTypingAchievements();
+    if (!this.kbMode && !this.kbInfoLbl.get_text()) this.kbInfoLbl.set_text("Start the Key Explorer or the Guided Tour, or pick a typing drill below.");
+  }
+
+  kbSay(text, sound) {
+    this.kbInfoLbl.set_text(text);
+    this.statusLbl.set_text(text);
+    this.activeReadText = text;
+    if (sound) this.audio.play(sound);
+    this.say(text, true);
+  }
+
+  startKbMode(mode) {
+    this.kbMode = mode;
+    this.kbHeld.clear();
+    this.kbEscAt = 0;
+    this.notebook.set_current_page(KEYBOARD_PAGE);
+    this.kbInfoLbl.grab_focus();
+  }
+
+  stopKbMode(quiet) {
+    if (!this.kbMode) return;
+    const was = this.kbMode;
+    this.kbMode = null;
+    this.kbHeld.clear();
+    this.save();
+    if (this.tourLbl) this.refreshKeyboardTab();
+    if (!quiet) {
+      this.kbSay(was === "tour" ? "Guided Tour stopped. Your place is saved; press Start Guided Tour to go on." : "Key Explorer stopped.", "nav");
+      (was === "tour" ? this.btnTour : this.btnExplore).grab_focus();
+    }
+  }
+
+  startTour(over) {
+    const found = this.data.keysFound || (this.data.keysFound = {});
+    this.tourIdx = over ? 0 : Math.max(0, NS.TOUR_ORDER.findIndex(id => !found[id]));
+    this.startKbMode("tour");
+    this.kbSay("Guided Keyboard Tour. I will name each key and where it is; press it to go on. Press Escape then Space to skip a key, or Escape twice to stop. " + NS.tourPrompt(this.tourIdx), "nav");
+  }
+
+  markFound(k) {
+    if (!k) return;
+    const found = this.data.keysFound || (this.data.keysFound = {});
+    if (!found[k.id]) { found[k.id] = true; this.save(); }
+  }
+
+  modsText(mods, k) {
+    if (!k || k.group === "modifiers" || /shift|caps/.test(k.id)) return "";
+    const parts = [];
+    if (mods & Gdk.ModifierType.CONTROL_MASK) parts.push("Control");
+    if (mods & Gdk.ModifierType.MOD1_MASK) parts.push("Alt");
+    if (mods & Gdk.ModifierType.SHIFT_MASK) parts.push("Shift");
+    return parts.length ? "You held " + parts.join(" and ") + " with it. " : "";
+  }
+
+  // keycode is a GTK hardware keycode (Linux evdev number + 8).
+  handleKbKey(keycode, mods) {
+    const k = NS.findKeyByHardware(keycode);
+    const isEsc = k && k.id === "key-escape";
+    const now = GLib.get_monotonic_time();
+    if (this.kbMode === "explore") {
+      if (isEsc && this.kbEscAt && now - this.kbEscAt < 2000000) { this.kbEscAt = 0; this.stopKbMode(false); return; }
+      this.kbEscAt = isEsc ? now : 0;
+      this.markFound(k);
+      this.kbSay(this.modsText(mods, k) + NS.describeKey(k) + (isEsc ? " Press Escape again to stop the Key Explorer." : ""), "nav");
+      return;
+    }
+    if (this.kbMode !== "tour") return;
+    const target = NS.getKey(NS.TOUR_ORDER[this.tourIdx]);
+    if (this.kbEscAt) {
+      this.kbEscAt = 0;
+      if (isEsc) { this.stopKbMode(false); return; }
+      if (k && k.id === "key-space") { this.tourNext("Skipped " + target.name + ". "); return; }
+    }
+    if (k && k.id === target.id) {
+      this.markFound(k);
+      this.tourNext("Yes, that is " + k.name + ". " + k.does + " " + k.why + " ", "correct");
+      return;
+    }
+    if (isEsc) {
+      this.kbEscAt = now;
+      this.kbSay("Escape. Press Escape again to stop the tour, or Space to skip " + target.name + ". Any other key goes on.", "nav");
+      return;
+    }
+    this.kbSay("That was " + (k ? k.name : "a key that is not in the guide") + ". Try again: find " + target.name + ". " + target.where, "wrong");
+  }
+
+  tourNext(before, sound) {
+    this.tourIdx++;
+    if (this.tourIdx >= NS.TOUR_ORDER.length) {
+      this.kbMode = null;
+      this.save();
+      this.refreshKeyboardTab();
+      this.kbSay(before + "You finished the Guided Keyboard Tour and met every key on the keyboard. Well done!", "course_complete");
+      this.btnTour.grab_focus();
+      return;
+    }
+    this.refreshKeyboardTab();
+    this.kbSay(before + NS.tourPrompt(this.tourIdx), sound || "nav");
+  }
+
+  selectDrill(id) {
+    this.drill = NS.getDrill(id) || NS.TYPING_DRILLS[0];
+    this.drillLineLbl.set_text("Line to type: " + this.drill.text);
+    this.drillGuideLbl.set_text(this.drill.guide);
+    this.drillEntry.set_text("");
+    this.drillStart = 0;
+    this.drillResultLbl.set_text("");
+  }
+
+  hearGuide() {
+    if (!this.drill) return;
+    this.activeReadText = this.drill.guide;
+    this.statusLbl.set_text(this.activeReadText);
+    this.say(this.activeReadText, true);
+    this.drillEntry.grab_focus();
+  }
+
+  hearDrill() {
+    if (!this.drill) return;
+    this.activeReadText = "Type: " + this.drill.spoken + ". " + this.drill.guide;
+    this.statusLbl.set_text(this.activeReadText);
+    this.say(this.activeReadText, true);
+    this.drillEntry.grab_focus();
+  }
+
+  checkDrill() {
+    if (!this.drill) return;
+    const typed = this.drillEntry.get_text();
+    if (!typed.trim()) { this.kbSay("Type the line first. Press Hear the Line to hear it again.", "wrong"); this.drillEntry.grab_focus(); return; }
+    const secs = this.drillStart ? (GLib.get_monotonic_time() - this.drillStart) / 1000000 : 1;
+    const r = NS.scoreTyping(this.drill.text, typed, secs);
+    const scores = this.data.typingScores || (this.data.typingScores = {});
+    const old = scores[this.drill.id];
+    scores[this.drill.id] = NS.betterTyping(old, { wpm: r.wpm, accuracy: r.accuracy });
+    const newBest = !old || scores[this.drill.id].accuracy !== old.accuracy || scores[this.drill.id].wpm !== old.wpm;
+    this.save();
+    const msg = NS.typingFeedback(this.drill.text, typed, r) + (newBest ? " That is your best on this drill." : "");
+    this.drillResultLbl.set_text(msg);
+    this.kbSay(msg, r.perfect ? "task_complete" : (r.accuracy >= 90 ? "correct" : "wrong"));
+    this.drillEntry.set_text("");
+    this.drillStart = 0;
+    this.fillDrillCombo(this.drill.id);
+    this.drillResultLbl.set_text(msg);
+    this.drillEntry.grab_focus();
+  }
+
+  nextDrill() {
+    const next = NS.nextPracticeItem(this.drill ? this.drill.id : "");
+    const newSet = NS.practiceSetOf(next.id) !== NS.practiceSetOf(this.drill ? this.drill.id : "");
+    this.fillDrillCombo(next.id);
+    if (newSet) {
+      const set = NS.practiceSetOf(next.id);
+      this.say("Next: " + set.name + ". " + set.about, true);
+    }
+    this.hearDrill();
+  }
+
   quit() {
+    this.closing = true;
     this.save();
     this.audio.stopAll();
     this.speaker.close();

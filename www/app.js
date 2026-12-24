@@ -25,6 +25,8 @@
     practicedTranslator: {},
     completedDecks: {},
     itBestScore: 0,
+    typingScores: {},
+    keysFound: {},
     learners: {},
     current: null,
     lastSaved: "",
@@ -34,7 +36,11 @@
       sounds: true,
       volume: 85,
       autoSpeak: false,
-      rate: 1.0
+      rate: 1.0,
+      askAtStart: false,
+      remindGuest: true,
+      sayWhenSaved: false,
+      keyVoice: false
     }
   };
 
@@ -68,6 +74,8 @@
       acc.current = findLearner(acc, name);
     }
     if (acc.current && needsPassword(acc, acc.current)) acc.current = null;
+    // Setting "Ask who is learning each time the app opens": start with nobody signed in.
+    if (acc.current && out.settings && out.settings.askAtStart) acc.current = null;
     out.learners = acc.learners;
     out.current = acc.current;
     applyProgress(out, acc.current ? acc.learners[acc.current].progress : newProgress(""), acc.current || "");
@@ -88,7 +96,36 @@
   };
 
   // A guest's progress is not kept after the app closes.
+  // Sign In and Save Progress settings: tell the learner about saves when asked to.
+  var saveWatch = { key: null, switching: false, guestReminded: false, earned: null };
+  function noticeAfterSave() {
+    var key = progressKey(state);
+    var changed = saveWatch.key !== null && key !== saveWatch.key && !saveWatch.switching;
+    saveWatch.key = key;
+    var msg = saveNotice(state.settings, !!state.current, changed, saveWatch.guestReminded);
+    // Achievements: celebrate any that this change unlocked (not when switching learners).
+    var fresh = changed && saveWatch.earned ? newAchievements(saveWatch.earned, state) : [];
+    saveWatch.earned = earnedAchievementIds(state);
+    var ach = achievementMessage(fresh);
+    if (ach) {
+      setTimeout(function () {
+        playSound("module_complete");
+        announce(ach, "success");
+        if (state.view === "progress") render();
+        else if (state.view === "keyboard" && !kb.mode) {
+          var t = document.getElementById("tach-summary");
+          if (t) t.textContent = achievementSummary(state, "typing");
+        }
+      }, msg ? 3200 : 1500);
+    }
+    if (!msg) return;
+    if (!state.current) saveWatch.guestReminded = true;
+    // Wait a moment so the message of the action itself is heard first.
+    setTimeout(function () { announce(msg, state.current ? "success" : "warn"); }, 1500);
+  }
+
   function saveState() {
+    noticeAfterSave();
     if (state.current && state.learners[state.current]) {
       state.lastSaved = new Date().toISOString();
       state.learners[state.current].progress = pickProgress(state, state.current);
@@ -339,8 +376,8 @@
     }
 
     main.appendChild(el("section", { class: "card" }, [
-      el("h2", { text: "Course Modules (12 Modules, 36 Lectures)" }),
-      el("p", { text: "Filter by difficulty or operating system, then open any module to read lectures and take the quiz." }),
+      el("h2", { text: "Course Modules (" + MODULES.length + " Modules, " + MODULES.reduce(function (n, m) { return n + m.lectures.length; }, 0) + " Lectures)" }),
+      el("p", { text: "Filter by level or course (including the Linux Course and the Mac Course) or by operating system, then open any module to read lectures and take the quiz." }),
       (function () {
         var bar = el("div", { class: "filter-bar" });
         var lvlSel = el("select", { "aria-label": "Filter by level" }, [
@@ -359,6 +396,7 @@
           el("option", { value: "all", text: "All Platforms" }),
           el("option", { value: "Windows", text: "Windows" }),
           el("option", { value: "Linux / Sona", text: "Linux & Sona OS" }),
+          el("option", { value: "Mac", text: "Mac" }),
           el("option", { value: "Cross-Platform", text: "Cross-Platform" })
         ]);
         platSel.value = state.platformFilter;
@@ -548,14 +586,15 @@
     card.appendChild(ul);
 
     if (lec.commands && lec.commands.length) {
-      card.appendChild(el("h3", { text: "Windows, Linux, and Sona Commands" }));
+      var hasMac = lec.commands.some(function (c) { return !!c.mac; });
+      card.appendChild(el("h3", { text: hasMac ? "Windows, Linux, Sona, and Mac Commands" : "Windows, Linux, and Sona Commands" }));
       lec.commands.forEach(function (cmd) {
         var box = el("div", { class: "code-box" }, [
           el("div", { html: "<strong>" + escapeHtml(cmd.label) + "</strong>" }),
           el("div", { text: "Windows: " + cmd.windows }),
           el("div", { text: "Linux: " + cmd.linux }),
           el("div", { text: "Sona OS: " + cmd.sona })
-        ]);
+        ].concat(cmd.mac ? [el("div", { text: "Mac: " + cmd.mac })] : []));
         card.appendChild(box);
       });
     }
@@ -1005,6 +1044,7 @@
         })
       ])
     ]));
+    renderMatching(main);
   }
 
   function renderExam(main) {
@@ -1081,7 +1121,7 @@
     ]));
 
     var certCard = el("section", { class: "card" }, [
-      el("span", { class: p.certificateUnlocked ? "badge done" : "badge", text: p.certificateUnlocked ? "Unlocked" : "Pass all 12 modules OR 80%+ progress + 80%+ IT Exam" }),
+      el("span", { class: p.certificateUnlocked ? "badge done" : "badge", text: p.certificateUnlocked ? "Unlocked" : "Pass all " + MODULES.length + " modules OR 80%+ progress + 80%+ IT Exam" }),
       el("h3", { text: p.certificateUnlocked ? "Certificate of Completion — " + (state.learnerName || "Graduate") : "Certificate Locked" }),
       el("p", { text: p.certificateUnlocked ? "Congratulations! " + (state.learnerName || "You") + " mastered Basic-to-Advanced Windows, Linux (Sona OS), and IT Administration in Sona Computer Academy." : "Keep finishing lectures, Command Lab exercises, and module quizzes to unlock your completion certificate." }),
       el("label", { text: "Name on Certificate:" }),
@@ -1099,6 +1139,19 @@
       ])
     ]);
     main.appendChild(certCard);
+
+    var all = computeAchievements(state);
+    var ordered = all.filter(function (a) { return a.earned; }).concat(all.filter(function (a) { return !a.earned; }));
+    main.appendChild(el("section", { class: "card", "aria-labelledby": "ach-title" }, [
+      el("h2", { id: "ach-title", text: "Achievements" }),
+      el("p", { id: "ach-summary", text: achievementSummary(state) }),
+      el("ul", { id: "ach-list", class: "ach-list" }, ordered.map(function (a) {
+        return el("li", { class: a.earned ? "ach earned" : "ach" }, [
+          el("span", { class: a.earned ? "badge done" : "badge", text: a.earned ? "Earned" : "Not yet" }),
+          el("span", { text: " " + achievementLine(a).replace(/^(Earned|Not yet): /, "") })
+        ]);
+      }))
+    ]));
   }
 
   function renderSettings(main) {
@@ -1166,6 +1219,37 @@
         row.appendChild(rng);
         return row;
       })(),
+      el("h3", { text: "Sign In and Save Progress" }),
+      el("p", { text: state.current
+        ? "Signed in as " + state.current + ". Progress saves by itself. Last saved: " + spokenTime(state.lastSaved) + "."
+        : "You are learning as a guest, so your progress is not saved yet." }),
+      (function () {
+        var wrap = el("div", {});
+        [
+          ["askAtStart", "Ask who is learning each time the app opens", "Good for a shared device. The app opens on Sign In with nobody signed in."],
+          ["remindGuest", "Remind me to sign in when I learn as a guest", "The first time a guest finishes something, the app says that it is not saved yet."],
+          ["sayWhenSaved", "Say \"Progress saved\" after each automatic save", "Progress always saves by itself after every lecture, quiz, lab and flashcard deck. This only tells you when it happens."]
+        ].forEach(function (opt) {
+          var id = "set-" + opt[0];
+          var box = el("input", { type: "checkbox", id: id, "aria-describedby": id + "-help" });
+          box.checked = state.settings[opt[0]] !== false && !!state.settings[opt[0]];
+          box.addEventListener("change", function () {
+            state.settings[opt[0]] = box.checked;
+            if (opt[0] === "remindGuest") saveWatch.guestReminded = false;
+            saveState();
+            announce(opt[1] + (box.checked ? ": on." : ": off."));
+          });
+          wrap.appendChild(el("div", { class: "check-row" }, [
+            box,
+            el("label", { for: id, text: opt[1] }),
+            el("p", { id: id + "-help", class: "help-text", text: opt[2] })
+          ]));
+        });
+        return wrap;
+      })(),
+      el("div", { class: "btn-row" }, [
+        el("button", { type: "button", class: "btn-primary", text: "Open Sign In and Save", onClick: function () { switchView("account"); } })
+      ]),
       el("h3", { text: "Reset Progress" }),
       el("button", {
         type: "button",
@@ -1187,6 +1271,435 @@
     main.appendChild(card);
   }
 
+  // ---- Keyboard: Key Explorer, Guided Keyboard Tour, Typing Practice ----
+  var kb = { mode: null, escAt: 0, tourIdx: 0, drillId: TYPING_DRILLS[0].id, drillStart: 0, result: "" };
+
+  function kbSay(text, tone, sound) {
+    var info = document.getElementById("kb-info");
+    if (info) info.textContent = text;
+    announce(text, tone);
+    if (sound) playSound(sound);
+    if (state.settings.keyVoice) speakText(text);
+  }
+
+  function kbFound(k) {
+    if (!k) return;
+    state.keysFound = state.keysFound || {};
+    if (!state.keysFound[k.id]) { state.keysFound[k.id] = true; saveState(); }
+  }
+
+  function kbTourText() {
+    var found = state.keysFound || {};
+    var count = KEYS.filter(function (k) { return found[k.id]; }).length;
+    var next = -1;
+    for (var i = 0; i < TOUR_ORDER.length; i++) { if (!found[TOUR_ORDER[i]]) { next = i; break; } }
+    return "You have found " + count + " of " + KEYS.length + " keys. " +
+      (next === -1 ? "You found every key. Start the tour over to practice again." : "The tour continues with " + getKey(TOUR_ORDER[next]).name + ".");
+  }
+
+  function kbStart(mode, over) {
+    kb.mode = mode;
+    kb.escAt = 0;
+    var cap = document.getElementById("kb-capture");
+    if (cap) cap.focus();
+    if (mode === "tour") {
+      var found = state.keysFound || {};
+      kb.tourIdx = 0;
+      if (!over) { for (var i = 0; i < TOUR_ORDER.length; i++) { if (!found[TOUR_ORDER[i]]) { kb.tourIdx = i; break; } } }
+      kbSay("Guided Keyboard Tour. I will name each key and where it is; press it to go on. Press Escape then Space to skip a key, or Escape twice to stop. " + tourPrompt(kb.tourIdx), "", "nav");
+    } else {
+      kbSay("Key Explorer is on. Press any key to hear about it. Press Escape twice to stop.", "", "nav");
+    }
+  }
+
+  function kbStop(msg) {
+    var was = kb.mode;
+    kb.mode = null;
+    saveState();
+    var t = document.getElementById("kb-tour-status");
+    if (t) t.textContent = kbTourText();
+    kbSay(msg || (was === "tour" ? "Guided Tour stopped. Your place is saved; press Start Guided Tour to go on." : "Key Explorer stopped."), "", "nav");
+    var b = document.getElementById(was === "tour" ? "kb-btn-tour" : "kb-btn-explore");
+    if (b) b.focus();
+  }
+
+  function kbTourNext(before, sound) {
+    kb.tourIdx++;
+    var t = document.getElementById("kb-tour-status");
+    if (kb.tourIdx >= TOUR_ORDER.length) {
+      kb.mode = null;
+      saveState();
+      if (t) t.textContent = kbTourText();
+      kbSay(before + "You finished the Guided Keyboard Tour and met every key on the keyboard. Well done!", "success", "course_complete");
+      return;
+    }
+    if (t) t.textContent = kbTourText();
+    kbSay(before + tourPrompt(kb.tourIdx), "", sound || "nav");
+  }
+
+  function modsText(ev, k) {
+    if (!k || k.group === "modifiers" || /shift|caps/.test(k.id)) return "";
+    var parts = [];
+    if (ev.ctrlKey) parts.push("Control");
+    if (ev.altKey) parts.push("Alt");
+    if (ev.shiftKey) parts.push("Shift");
+    return parts.length ? "You held " + parts.join(" and ") + " with it. " : "";
+  }
+
+  function kbKey(ev) {
+    if (!kb.mode) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (ev.repeat) return;
+    var k = findKeyByCode(ev.code);
+    var isEsc = !!k && k.id === "key-escape";
+    var now = Date.now();
+    if (kb.mode === "explore") {
+      if (isEsc && kb.escAt && now - kb.escAt < 2000) { kb.escAt = 0; kbStop(); return; }
+      kb.escAt = isEsc ? now : 0;
+      kbFound(k);
+      kbSay(modsText(ev, k) + describeKey(k) + (isEsc ? " Press Escape again to stop the Key Explorer." : ""), "", "nav");
+      return;
+    }
+    var target = getKey(TOUR_ORDER[kb.tourIdx]);
+    if (kb.escAt) {
+      kb.escAt = 0;
+      if (isEsc) { kbStop(); return; }
+      if (k && k.id === "key-space") { kbTourNext("Skipped " + target.name + ". "); return; }
+    }
+    if (k && k.id === target.id) {
+      kbFound(k);
+      kbTourNext("Yes, that is " + k.name + ". " + k.does + " " + k.why + " ", "correct");
+      return;
+    }
+    if (isEsc) {
+      kb.escAt = now;
+      kbSay("Escape. Press Escape again to stop the tour, or Space to skip " + target.name + ". Any other key goes on.", "", "nav");
+      return;
+    }
+    kbSay("That was " + (k ? k.name : "a key that is not in the guide") + ". Try again: find " + target.name + ". " + target.where, "warn", "wrong");
+  }
+
+  function renderKeyboard(main) {
+    var found = state.keysFound || {};
+    var cap = el("div", {
+      id: "kb-capture", class: "kb-capture", tabindex: "0", role: "application",
+      "aria-label": "Key area. While the Key Explorer or the Guided Tour is on, press keys here. Press Escape twice to stop.",
+      "aria-describedby": "kb-info"
+    }, [el("p", { id: "kb-info", text: kb.mode ? "Press a key." : "Start the Key Explorer or the Guided Tour, then press keys here." })]);
+    cap.addEventListener("keydown", kbKey);
+
+    var voice = el("input", { type: "checkbox", id: "kb-voice" });
+    voice.checked = !!state.settings.keyVoice;
+    voice.addEventListener("change", function () { state.settings.keyVoice = voice.checked; saveState(); announce("App voice " + (voice.checked ? "on." : "off.")); });
+
+    main.appendChild(el("section", { class: "card" }, [
+      el("h2", { text: "Keyboard: Hear Every Key and Practice Typing" }),
+      el("p", { text: "This page goes with the Typing and Keyboard Course. While the Key Explorer or the Guided Tour is on, the key area hears every key, so Tab does not move away. Press Escape twice to stop. Your screen reader may say the key too, and it may keep a few keys, like Insert, for itself. Some keys, like the Windows key, may be taken by the system. Keys are described for a standard US keyboard." }),
+      el("div", { class: "check-row" }, [voice, el("label", { for: "kb-voice", text: "Also speak with the app's own voice (turn this on if you do not use a screen reader)" })]),
+      cap
+    ]));
+
+    main.appendChild(el("section", { class: "card" }, [
+      el("h3", { text: "Key Explorer" }),
+      el("p", { text: "Press any key to hear its name, where it is, what it does, and why it matters." }),
+      el("div", { class: "btn-row" }, [el("button", { type: "button", id: "kb-btn-explore", class: "btn-primary", text: "Start Key Explorer", onClick: function () { kbStart("explore"); } })])
+    ]));
+
+    main.appendChild(el("section", { class: "card" }, [
+      el("h3", { text: "Guided Keyboard Tour" }),
+      el("p", { id: "kb-tour-status", text: kbTourText() }),
+      el("div", { class: "btn-row" }, [
+        el("button", { type: "button", id: "kb-btn-tour", class: "btn-primary", text: "Start Guided Tour", onClick: function () { kbStart("tour", false); } }),
+        el("button", { type: "button", class: "btn-secondary", text: "Start the Tour Over", onClick: function () { kbStart("tour", true); } })
+      ])
+    ]));
+
+    var drill = getDrill(kb.drillId) || TYPING_DRILLS[0];
+    var set = practiceSetOf(drill.id) || PRACTICE_SETS[0];
+    var scores = state.typingScores || {};
+    var setSel = el("select", { id: "kb-set" }, PRACTICE_SETS.map(function (st) {
+      var done = st.items.filter(function (d) { return scores[d.id] && scores[d.id].accuracy >= 90; }).length;
+      return el("option", { value: st.id, text: st.name + ", " + done + " of " + st.items.length + " done" });
+    }));
+    setSel.value = set.id;
+    setSel.addEventListener("change", function () {
+      kb.drillId = getPracticeSet(setSel.value).items[0].id; kb.result = ""; kb.drillStart = 0;
+      render(); focusId("kb-set");
+    });
+    var sel = el("select", { id: "kb-drill" }, set.items.map(function (d) {
+      var best = scores[d.id];
+      return el("option", { value: d.id, text: (set.id === "warmup" ? d.title + " (" + d.level + ")" : d.title + ": " + d.text) + (best ? ", best " + best.accuracy + "%, " + best.wpm + " words a minute" : "") });
+    }));
+    sel.value = drill.id;
+    sel.addEventListener("change", function () { kb.drillId = sel.value; kb.result = ""; kb.drillStart = 0; render(); focusId("kb-drill"); });
+    var input = el("input", { type: "text", id: "kb-typed", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-describedby": "kb-line kb-guide" });
+    input.addEventListener("input", function () { if (!kb.drillStart && input.value) kb.drillStart = Date.now(); });
+    var check = function () {
+      if (!input.value.trim()) { kbSay("Type the line first. Press Hear the Line to hear it again.", "warn", "wrong"); input.focus(); return; }
+      var secs = kb.drillStart ? (Date.now() - kb.drillStart) / 1000 : 1;
+      var r = scoreTyping(drill.text, input.value, secs);
+      state.typingScores = state.typingScores || {};
+      var old = state.typingScores[drill.id];
+      state.typingScores[drill.id] = betterTyping(old, { wpm: r.wpm, accuracy: r.accuracy });
+      var best = state.typingScores[drill.id];
+      var newBest = !old || best.accuracy !== old.accuracy || best.wpm !== old.wpm;
+      saveState();
+      kb.result = typingFeedback(drill.text, input.value, r) + (newBest ? " That is your best on this lesson." : "");
+      kb.drillStart = 0;
+      render();
+      focusId("kb-typed");
+      kbSay(kb.result, r.accuracy >= 90 ? "success" : "warn", r.perfect ? "task_complete" : (r.accuracy >= 90 ? "correct" : "wrong"));
+    };
+    input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); check(); } });
+    var say = function (text) { speakText(text); announce(text); input.focus(); };
+
+    main.appendChild(el("section", { class: "card" }, [
+      el("h3", { text: "Typing Practice and Sentence Lessons" }),
+      el("p", { text: "Start with the warm-up drills, then work through 110 sentence lessons in 11 stages, from simple sentences to compound, complex, and compound-complex sentences, quotations, and web symbols. Every lesson tells you what each punctuation mark is and where its key is." }),
+      el("div", { class: "field-row" }, [el("label", { for: "kb-set", text: "Lessons:" }), setSel]),
+      el("p", { id: "kb-set-about", text: set.about }),
+      el("div", { class: "field-row" }, [el("label", { for: "kb-drill", text: "Lesson:" }), sel]),
+      el("p", { id: "kb-line", class: "code-box", text: "Line to type: " + drill.text }),
+      el("p", { id: "kb-guide", class: "kb-guide", text: drill.guide }),
+      el("div", { class: "field-row" }, [el("label", { for: "kb-typed", text: "Type the line here, then press Enter:" }), input]),
+      el("div", { class: "btn-row" }, [
+        el("button", { type: "button", class: "btn-secondary", text: "Hear the Line", onClick: function () { say("Type: " + drill.spoken + ". " + drill.guide); } }),
+        el("button", { type: "button", class: "btn-secondary", text: "Hear the Punctuation", onClick: function () { say(drill.guide); } }),
+        el("button", { type: "button", class: "btn-primary", text: "Check My Typing", onClick: check }),
+        el("button", { type: "button", class: "btn-secondary", text: "Next Lesson", onClick: function () {
+          var next = nextPracticeItem(drill.id);
+          var newSet = practiceSetOf(next.id) !== set;
+          kb.drillId = next.id; kb.result = ""; kb.drillStart = 0;
+          render(); focusId("kb-typed");
+          announce((newSet ? "Next: " + practiceSetOf(next.id).name + ". " + practiceSetOf(next.id).about + " " : "") + "Type: " + next.spoken + ". " + next.guide);
+        } })
+      ]),
+      kb.result ? el("p", { id: "kb-result", class: "banner", text: kb.result }) : null
+    ]));
+
+    renderTypingQuiz(main);
+    renderTypingAchievements(main);
+  }
+
+  function renderTypingAchievements(main) {
+    main.appendChild(el("section", { class: "card", "aria-labelledby": "tach-title" }, [
+      el("h3", { id: "tach-title", text: "Typing Course Achievements" }),
+      el("p", { id: "tach-summary", text: achievementSummary(state, "typing") }),
+      el("ul", { id: "tach-list", class: "ach-list" }, courseAchievements(state, "typing").map(function (a) {
+        return el("li", { class: a.earned ? "ach earned" : "ach" }, [
+          el("span", { class: a.earned ? "badge done" : "badge", text: a.earned ? "Earned" : "Not yet" }),
+          el("span", { text: " " + achievementLine(a).replace(/^(Earned|Not yet): /, "") })
+        ]);
+      }))
+    ]));
+  }
+
+  // ---- Typing Quizzes ----
+  var tq = { quizId: TYPING_QUIZZES[0].id, quiz: null, start: 0, hint: false, result: "" };
+
+  function tqRoundPrompt() {
+    var r = tq.quiz.rounds[tq.quiz.index];
+    return "Round " + (tq.quiz.index + 1) + " of " + tq.quiz.rounds.length + ": " + r.prompt;
+  }
+
+  function tqSubmit(typed) {
+    if (!tq.quiz || tq.quiz.index >= tq.quiz.rounds.length) return;
+    var round = tq.quiz.rounds[tq.quiz.index];
+    if (!String(typed).trim() && round.kind !== "key") { kbSay("Type your answer first. Press Hear Again to hear the round.", "warn", "wrong"); return; }
+    if (!typed) return;
+    var secs = tq.start ? (Date.now() - tq.start) / 1000 : 1;
+    var res = gradeTypingRound(tq.quiz, typed, secs, tq.hint);
+    tq.start = 0; tq.hint = false;
+    var sound = res.correct ? (res.streak === 5 || res.streak === 10 ? "task_complete" : "correct") : "wrong";
+    if (!res.done) {
+      tq.result = res.message;
+      render(); focusId("tq-answer");
+      kbSay(res.message + " " + typingQuizRoundText(tq.quiz), res.correct ? "success" : "warn", sound);
+      return;
+    }
+    var q = tq.quiz;
+    var stars = quizStars(q.correct);
+    state.typingQuizBest = state.typingQuizBest || {};
+    var old = state.typingQuizBest[q.id];
+    state.typingQuizBest[q.id] = betterQuiz(old, { score: q.score, stars: stars });
+    var nb = state.typingQuizBest[q.id];
+    var newBest = !old || nb.score !== old.score || nb.stars !== old.stars;
+    saveState();
+    tq.result = res.message + " " + typingQuizSummary(q) + (newBest ? " That is your best on this quiz." : "");
+    tq.quiz = null;
+    render(); focusId("tq-start");
+    kbSay(tq.result, "success", stars === 3 ? "course_complete" : "module_complete");
+  }
+
+  function renderTypingQuiz(main) {
+    var best = state.typingQuizBest || {};
+    var sel = el("select", { id: "tq-select" }, TYPING_QUIZZES.map(function (q) {
+      var b = best[q.id];
+      return el("option", { value: q.id, text: q.name + (b ? ", best " + b.score + " points, " + b.stars + (b.stars === 1 ? " star" : " stars") : "") });
+    }));
+    sel.value = tq.quizId;
+    sel.disabled = !!tq.quiz;
+    sel.addEventListener("change", function () { tq.quizId = sel.value; tq.result = ""; render(); focusId("tq-select"); });
+    var info = TYPING_QUIZZES.filter(function (q) { return q.id === tq.quizId; })[0];
+    var kids = [
+      el("h3", { text: "Typing Quizzes" }),
+      el("p", { text: "Four quizzes of 10 rounds, from easy to expert. Earn points, speed bonuses, and streak bonuses, and up to three stars. There is no time limit. A hint costs half the points for that round." }),
+      el("div", { class: "field-row" }, [el("label", { for: "tq-select", text: "Quiz:" }), sel]),
+      el("p", { id: "tq-about", text: info.about })
+    ];
+    if (!tq.quiz) {
+      kids.push(el("div", { class: "btn-row" }, [el("button", { type: "button", id: "tq-start", class: "btn-primary", text: "Start Quiz", onClick: function () {
+        tq.quiz = makeTypingQuiz(tq.quizId); tq.start = 0; tq.hint = false; tq.result = "";
+        render(); focusId("tq-answer");
+        kbSay(info.name + ". " + info.about + " " + typingQuizRoundText(tq.quiz), "", "nav");
+      } })]));
+    } else {
+      var input = el("input", { type: "text", id: "tq-answer", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-describedby": "tq-round" });
+      input.addEventListener("input", function () {
+        if (!tq.start && input.value) tq.start = Date.now();
+        var r = tq.quiz && tq.quiz.rounds[tq.quiz.index];
+        if (r && r.kind === "key" && input.value.length >= 1) tqSubmit(input.value);
+      });
+      input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); tqSubmit(input.value); } });
+      kids.push(
+        el("p", { id: "tq-round", class: "code-box", text: tqRoundPrompt() }),
+        el("p", { id: "tq-score", text: "Score " + tq.quiz.score + ". Right so far: " + tq.quiz.correct + (tq.quiz.streak >= 2 ? ". Streak " + tq.quiz.streak : "") + "." }),
+        el("div", { class: "field-row" }, [el("label", { for: "tq-answer", text: "Your answer:" }), input]),
+        el("div", { class: "btn-row" }, [
+          el("button", { type: "button", class: "btn-primary", text: "Check Answer", onClick: function () { tqSubmit(input.value); } }),
+          el("button", { type: "button", class: "btn-secondary", text: "Hear Again", onClick: function () { kbSay(typingQuizRoundText(tq.quiz), ""); speakText(typingQuizRoundText(tq.quiz)); input.focus(); } }),
+          el("button", { type: "button", class: "btn-secondary", text: "Hint", onClick: function () { tq.hint = true; kbSay("Hint: " + tq.quiz.rounds[tq.quiz.index].hint, "", "nav"); input.focus(); } }),
+          el("button", { type: "button", class: "btn-secondary", text: "Stop Quiz", onClick: function () { tq.quiz = null; tq.result = "Quiz stopped. Press Start Quiz to try again."; render(); focusId("tq-start"); announce(tq.result); } })
+        ])
+      );
+    }
+    if (tq.result) kids.push(el("p", { id: "tq-result", class: "banner", text: tq.result }));
+    main.appendChild(el("section", { class: "card" }, kids));
+  }
+
+
+  // ---- Matching Challenge (Flashcards) ----
+  var mt = { course: LEVELS[0].id, size: "medium", round: null, result: "" };
+
+  function mtSay(text, tone, sound) {
+    announce(text, tone);
+    if (sound) playSound(sound);
+  }
+
+  function mtChoose(answer) {
+    var res = pickMatch(mt.round, answer);
+    if (!res) return;
+    if (!res.done) {
+      mt.result = res.message;
+      render();
+      focusId(res.moved ? "mt-answer-0" : "mt-prompt");
+      mtSay(res.message + " " + matchPromptText(mt.round), res.correct ? "success" : "warn", res.correct ? "correct" : "wrong");
+      return;
+    }
+    var r = mt.round;
+    var stars = matchStars(r);
+    state.matchBest = state.matchBest || {};
+    var old = state.matchBest[r.levelId];
+    state.matchBest[r.levelId] = betterQuiz(old, { score: r.score, stars: stars });
+    var nb = state.matchBest[r.levelId];
+    var newBest = !old || nb.score !== old.score || nb.stars !== old.stars;
+    saveState();
+    mt.result = res.message + " " + matchSummary(r) + (newBest ? " That is your best for this course." : "");
+    mt.round = null;
+    render();
+    focusId("mt-start");
+    mtSay(mt.result, "success", stars === 3 ? "course_complete" : "module_complete");
+  }
+
+  function renderMatching(main) {
+    var best = state.matchBest || {};
+    var courseSel = el("select", { id: "mt-course" }, LEVELS.map(function (l) {
+      var b = best[l.id];
+      return el("option", { value: l.id, text: l.name + (b ? ", best " + b.score + " points, " + b.stars + (b.stars === 1 ? " star" : " stars") : "") });
+    }));
+    courseSel.value = mt.course;
+    courseSel.disabled = !!mt.round;
+    courseSel.addEventListener("change", function () { mt.course = courseSel.value; mt.result = ""; render(); focusId("mt-course"); });
+    var sizeSel = el("select", { id: "mt-size" }, MATCH_SIZES.map(function (z) { return el("option", { value: z.id, text: z.name }); }));
+    sizeSel.value = mt.size;
+    sizeSel.disabled = !!mt.round;
+    sizeSel.addEventListener("change", function () { mt.size = sizeSel.value; });
+    var kids = [
+      el("h2", { id: "mt-title", text: "Matching Challenge" }),
+      el("p", { text: "Study for each course's quizzes by matching its quiz questions to their answers. A first-try match earns 10 points plus a streak bonus, a second try earns 5, and after two misses you see the right answer. No mistakes earns three stars." }),
+      el("div", { class: "field-row" }, [el("label", { for: "mt-course", text: "Course:" }), courseSel]),
+      el("div", { class: "field-row" }, [el("label", { for: "mt-size", text: "Level:" }), sizeSel])
+    ];
+    if (!mt.round) {
+      kids.push(el("div", { class: "btn-row" }, [el("button", { type: "button", id: "mt-start", class: "btn-primary", text: "Start Matching", onClick: function () {
+        mt.round = makeMatchRound(mt.course, mt.size); mt.result = "";
+        render(); focusId("mt-answer-0");
+        mtSay("Matching Challenge. " + matchPromptText(mt.round), "", "nav");
+      } })]));
+    } else {
+      kids.push(el("p", { id: "mt-prompt", class: "code-box", tabindex: "-1", text: matchPromptText(mt.round) }));
+      kids.push(el("p", { id: "mt-score", text: "Score " + mt.round.score + (mt.round.streak >= 2 ? ". Streak " + mt.round.streak : "") + "." }));
+      kids.push(el("div", { class: "mt-answers", role: "group", "aria-labelledby": "mt-prompt" }, mt.round.answers.map(function (a, i) {
+        return el("button", { type: "button", id: "mt-answer-" + i, class: "btn-secondary mt-answer", text: (i + 1) + ". " + a, onClick: function () { mtChoose(a); } });
+      })));
+      kids.push(el("div", { class: "btn-row" }, [el("button", { type: "button", class: "btn-secondary", text: "Stop Round", onClick: function () {
+        mt.round = null; mt.result = "Round stopped. Press Start Matching to try again."; render(); focusId("mt-start"); announce(mt.result);
+      } })]));
+    }
+    if (mt.result) kids.push(el("p", { id: "mt-result", class: "banner", text: mt.result }));
+    main.appendChild(el("section", { class: "card", "aria-labelledby": "mt-title" }, kids));
+  }
+
+  // ---- Study Guide ----
+  var studyCourseId = LEVELS[0].id;
+
+  function renderStudyGuide(main) {
+    var g = buildStudyGuide(studyCourseId);
+    var sel = el("select", { id: "sg-course" }, LEVELS.map(function (l) { return el("option", { value: l.id, text: l.name }); }));
+    sel.value = studyCourseId;
+    sel.addEventListener("change", function () { studyCourseId = sel.value; render(); focusId("sg-course"); });
+    main.appendChild(el("section", { class: "card" }, [
+      el("h2", { text: "Study Guides" }),
+      el("p", { text: "A study guide for every course: each module's summary, key points, commands to know, and every quiz question with its answer and why. Use headings to jump between modules, then practice with the Matching Challenge." }),
+      el("div", { class: "field-row" }, [el("label", { for: "sg-course", text: "Course:" }), sel]),
+      el("div", { class: "btn-row" }, [
+        el("button", { type: "button", class: "btn-secondary", text: "Read Study Guide Aloud", onClick: function () { speakText(studyGuideText(studyCourseId)); announce("Reading the study guide aloud. Press Stop Speech to stop."); } }),
+        el("button", { type: "button", class: "btn-primary", text: "Practice Matching for This Course", onClick: function () {
+          mt.course = studyCourseId; mt.round = null; mt.result = "";
+          state.toolTab = "cards"; switchView("tools");
+          focusId("mt-start");
+          announce("Matching Challenge for " + g.title.replace("Study Guide: ", "") + ". Choose a level and press Start Matching.");
+        } })
+      ])
+    ]));
+    var guide = el("article", { class: "card study-guide", "aria-labelledby": "sg-title" }, [
+      el("h2", { id: "sg-title", text: g.title }),
+      el("p", { text: g.summary }),
+      el("p", { class: "banner", text: "Study tip: read each module's key points, then cover the answers in the quiz review and say them yourself. Then play the Matching Challenge for this course." })
+    ]);
+    g.sections.forEach(function (sec) {
+      guide.appendChild(el("h3", { text: sec.title }));
+      guide.appendChild(el("p", { text: sec.summary }));
+      guide.appendChild(el("h4", { text: "Key points" }));
+      sec.lectures.forEach(function (l) {
+        guide.appendChild(el("p", { class: "sg-lecture", text: l.title }));
+        guide.appendChild(el("ul", {}, l.points.map(function (p) { return el("li", { text: p }); })));
+      });
+      if (sec.commands.length) {
+        guide.appendChild(el("h4", { text: "Commands to know" }));
+        guide.appendChild(el("ul", {}, sec.commands.map(function (c) {
+          return el("li", { text: c.label + ". Windows: " + c.windows + ". Linux: " + c.linux + ". Sona: " + c.sona + "." + (c.mac ? " Mac: " + c.mac + "." : "") });
+        })));
+      }
+      guide.appendChild(el("h4", { text: "Know this for the quiz" }));
+      guide.appendChild(el("ol", {}, sec.review.map(function (r) {
+        return el("li", {}, [el("p", { text: r.q }), el("p", { html: "<strong>Answer:</strong> " + escapeHtml(r.a) }), el("p", { text: "Why: " + r.why })]);
+      })));
+    });
+    main.appendChild(guide);
+  }
+
   // ---- Sign In and Save ----
   function field(id, labelText, type, extra) {
     var input = el("input", Object.assign({ id: id, type: type || "text", autocomplete: "off" }, extra || {}));
@@ -1195,12 +1708,15 @@
 
   function useLearner(name) {
     saveState();
+    saveWatch.switching = true;
     state.current = name;
     applyProgress(state, name ? state.learners[name].progress : newProgress(""), name || "");
     state.lastSaved = name ? state.learners[name].savedAt || "" : "";
     session.mode = null;
     session.moduleSubView = "list";
     saveState();
+    saveWatch.switching = false;
+    saveWatch.guestReminded = false;
     render();
   }
 
@@ -1387,11 +1903,15 @@
     else if (state.view === "exam") renderExam(main);
     else if (state.view === "progress") renderProgress(main);
     else if (state.view === "account") renderAccount(main);
+    else if (state.view === "keyboard") renderKeyboard(main);
+    else if (state.view === "study") renderStudyGuide(main);
     else renderSettings(main);
   }
 
   // ---- Navigation & Header Event Wiring ----
   function init() {
+    saveWatch.key = progressKey(state);
+    saveWatch.earned = earnedAchievementIds(state);
     var navBtns = document.querySelectorAll(".nav-btn");
     for (var i = 0; i < navBtns.length; i++) {
       (function (btn) {

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Full curriculum for Sona Computer Academy:
-// 12 modules, 36 lectures, 72 module quiz questions, 30 IT exam questions,
-// 28 Windows-to-Linux/Sona translator items, 16 Command Lab tasks, and 32 flashcards.
+// 32 modules (including the Linux, Mac, Screen Reader, Typing, and History courses), 96 lectures,
+// 192 module quiz questions, 36 IT exam questions, 32 translator items,
+// 16 Command Lab tasks, and 56 flashcards. The keyboard guide is in keyboard.js.
 
 var LEVELS = [
   { id: "basic", name: "Level 1: Basic Foundations", summary: "Hardware, running Windows, and running Linux & Sona OS from scratch." },
@@ -1033,6 +1034,1194 @@ FLASHCARDS.push(
   { id: "fc-34", deck: "IT Mindset & AI", front: "AI Safety Red Flags", back: "Never run unverified destructive commands (rm -rf /, dd, format, chmod 777) or paste passwords/keystores into public clouds." },
   { id: "fc-35", deck: "IT Mindset & AI", front: "Beginner Calm Habit: Ctrl+Z & Escape", back: "Control+Z undoes edits/moves; Escape backs out of dialogs safely when unsure." },
   { id: "fc-36", deck: "IT Mindset & AI", front: "Verify After Fixing", back: "Never call an IT fix complete until you run tests or inspect logs after the final edit and observe success." }
+);
+
+// ---- Linux Course and Mac Course (added in 1.2.0) ----
+// Two full courses of their own: 6 modules, 18 lectures, 36 quiz questions,
+// and 8 flashcards. Commands in these lessons also carry a "mac" field.
+
+LEVELS.push(
+  { id: "linux-course", name: "Linux Course: From First Steps to Admin", summary: "A full Linux course for any distribution: the folder tree, screen readers, packages, users, permissions, services, scripts, and troubleshooting." },
+  { id: "mac-course", name: "Mac Course: From First Steps to Support", summary: "A full Mac course: VoiceOver, Finder, System Settings, Terminal, Homebrew, Time Machine, security, and fixing problems." }
+);
+
+MODULES.push(
+  {
+    id: "linux-course-start",
+    number: 15,
+    level: "linux-course",
+    platform: "Linux / Sona",
+    title: "Linux Course 1: Getting Started with Linux",
+    summary: "What Linux is, how distributions differ, the Linux folder tree, and the screen readers and keys that make Linux accessible.",
+    lectures: [
+      {
+        id: "linux-course-start-1",
+        title: "The Kernel, Distributions, and Where Sona Fits",
+        duration: "6 min",
+        body: "Linux is really the name of the kernel, the core program that talks to the processor, memory, drives, and sound card. A distribution, or distro, wraps that kernel with a desktop, a package manager, and ready-made settings. Popular families are Debian and Ubuntu (which use apt), Fedora (dnf), Arch (pacman), and openSUSE (zypper). Sona OS is built on NixOS, which describes the whole system in configuration files and can roll back to an earlier version at boot.\n\nBecause every distro shares the same kernel and most of the same tools, skills you learn on one carry over to the others. Commands like ls, cd, grep, and systemctl work almost everywhere. What changes most between distros is how you install software and where some settings live. To find out which distro and kernel a computer is running, read /etc/os-release and run uname -r. Both print plain text that a screen reader reads easily.",
+        takeaways: [
+          "Linux is the kernel; a distribution adds a desktop, a package manager, and default settings.",
+          "Debian and Ubuntu use apt, Fedora uses dnf, Arch uses pacman, and Sona (NixOS) uses Nix.",
+          "cat /etc/os-release names the distro and uname -r shows the kernel version."
+        ],
+        commands: [
+          { label: "Show the system name and version", windows: "winver (or systeminfo)", linux: "cat /etc/os-release", sona: "cat /etc/os-release", mac: "sw_vers" },
+          { label: "Show the kernel version", windows: "ver", linux: "uname -r", sona: "uname -r", mac: "uname -r" }
+        ]
+      },
+      {
+        id: "linux-course-start-2",
+        title: "The Linux Folder Tree: /, /home, /etc, /var, and /dev",
+        duration: "6 min",
+        body: "Linux has no drive letters. Everything hangs from one root folder written as a single slash. Your own files live in /home/yourname, which the shell also calls ~ (tilde). System settings are plain text files in /etc. Logs and changing data live in /var, with many logs under /var/log. Programs usually live in /usr/bin, temporary files go in /tmp, and USB drives appear under /media or /run/media when they are plugged in.\n\nSome folders are not real files at all. /dev holds devices, such as /dev/sda for the first drive. /proc and /sys are windows into the running kernel: cat /proc/cpuinfo describes the processor. Sona keeps its programs in /nix/store and links the active ones from /run/current-system/sw/bin, but your home folder and /etc work the same way as on other distros. When you are lost, pwd tells you where you are and cd ~ takes you home.",
+        takeaways: [
+          "One tree starts at / ; your files are in /home/yourname, also written as ~.",
+          "/etc holds system settings, /var/log holds logs, /dev holds devices, and /tmp holds temporary files.",
+          "Sona stores programs in /nix/store, but home folders and /etc work like other distros."
+        ],
+        commands: [
+          { label: "Show where you are", windows: "cd (CMD) | pwd (PowerShell)", linux: "pwd", sona: "pwd", mac: "pwd" },
+          { label: "List drives and partitions", windows: "Get-Volume", linux: "lsblk", sona: "lsblk", mac: "diskutil list" }
+        ]
+      },
+      {
+        id: "linux-course-start-3",
+        title: "Accessible Linux: Orca, Linda, Speakup, and BRLTTY",
+        duration: "6 min",
+        body: "Linux has several screen readers. On GNOME and many other desktops, Orca reads graphical apps, and Super+Alt+S turns it on and off. Orca uses Insert as its modifier key on the desktop layout, or Caps Lock on the laptop layout, and Orca+Space opens its preferences. Sona OS includes Linda, which starts by itself when you log in and uses navigation keys familiar to NVDA users on Windows.\n\nOutside the desktop, Speakup reads the text console, and BRLTTY drives refreshable braille displays in the console. All of them send speech through Speech Dispatcher, so spd-say \"hello\" is a quick way to test that speech works at all. Graphical apps report their buttons and labels over the accessibility bus, called AT-SPI. If apps are silent but spd-say talks, the problem is usually the screen reader or the accessibility bus, not the sound card.",
+        takeaways: [
+          "Orca is the common desktop screen reader; Super+Alt+S toggles it on GNOME.",
+          "Linda starts on Sona at login; Speakup reads the console and BRLTTY drives braille displays.",
+          "spd-say \"hello\" tests Speech Dispatcher separately from the screen reader."
+        ],
+        commands: [
+          { label: "Test the speech engine", windows: "NVDA Speech Viewer / Narrator", linux: "spd-say \"hello\"", sona: "spd-say \"hello\"", mac: "say \"hello\"" },
+          { label: "Turn the screen reader on or off", windows: "Ctrl+Win+Enter (Narrator)", linux: "Super+Alt+S (Orca on GNOME)", sona: "Linda starts at login (check with sona-reader)", mac: "Command+F5 (VoiceOver)" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "lc1-q1", q: "What does the word Linux name, strictly speaking?", choices: ["A web browser", "The kernel at the core of the system", "A brand of laptop", "A file format"], answer: 1, explain: "Linux is the kernel; distributions add the desktop, tools, and package manager." },
+      { id: "lc1-q2", q: "Which package manager do Debian and Ubuntu use?", choices: ["pacman", "dnf", "apt", "brew"], answer: 2, explain: "Debian, Ubuntu, and their relatives install packages with apt." },
+      { id: "lc1-q3", q: "Which file names the distribution and its version?", choices: ["/etc/os-release", "/tmp/version.txt", "C:\\Windows\\win.ini", "/dev/sda"], answer: 0, explain: "cat /etc/os-release prints the distro name, version, and ID." },
+      { id: "lc1-q4", q: "Where do Linux system settings files usually live?", choices: ["/home", "/etc", "/tmp", "/media"], answer: 1, explain: "/etc holds system-wide configuration as plain text files." },
+      { id: "lc1-q5", q: "Which key combination turns Orca on and off on the GNOME desktop?", choices: ["Ctrl+Alt+Delete", "Super+Alt+S", "Alt+F4", "Command+F5"], answer: 1, explain: "Super+Alt+S toggles Orca in GNOME." },
+      { id: "lc1-q6", q: "Apps are silent, but spd-say \"hello\" speaks. Where is the problem most likely?", choices: ["The sound card is broken", "The screen reader or the accessibility bus", "The keyboard", "The Wi-Fi"], answer: 1, explain: "spd-say proves speech and sound work, so look at the screen reader and AT-SPI." }
+    ]
+  },
+  {
+    id: "linux-course-admin",
+    number: 16,
+    level: "linux-course",
+    platform: "Linux / Sona",
+    title: "Linux Course 2: Packages, Users, and Permissions",
+    summary: "Install software on any distro, manage users and groups with sudo, and read and change file permissions safely.",
+    lectures: [
+      {
+        id: "linux-course-admin-1",
+        title: "Package Managers on Every Distro (apt, dnf, pacman, Flatpak, Nix)",
+        duration: "7 min",
+        body: "A package manager downloads software from a trusted repository, checks its signature, installs everything it needs, and keeps it updated. On Debian and Ubuntu you run sudo apt update and then sudo apt install followed by the package name. Fedora uses sudo dnf install, and Arch uses sudo pacman -S. To search, use apt search, dnf search, or pacman -Ss. Flatpak works on most distros and installs desktop apps from Flathub in their own sandbox.\n\nSona does things the Nix way. nix search nixpkgs followed by a word finds packages, nix profile add installs one just for you, and Sona Manager adds apps without typing. System-wide packages are written into the configuration in /etc/nixos, and sona update applies them, creating a new boot entry you can go back to. Whatever the distro, avoid downloading random install scripts from websites when a package exists: the package manager keeps updates and removal clean.",
+        takeaways: [
+          "apt (Debian, Ubuntu), dnf (Fedora), and pacman (Arch) install signed packages from repositories.",
+          "Flatpak installs sandboxed desktop apps from Flathub on most distros.",
+          "On Sona, nix profile add or Sona Manager installs apps, and sona update applies system changes."
+        ],
+        commands: [
+          { label: "Search for a program", windows: "winget search vlc", linux: "apt search vlc (dnf search vlc / pacman -Ss vlc)", sona: "nix search nixpkgs vlc", mac: "brew search vlc" },
+          { label: "Install a program", windows: "winget install VideoLAN.VLC", linux: "sudo apt install vlc", sona: "nix profile add nixpkgs#vlc", mac: "brew install --cask vlc" }
+        ]
+      },
+      {
+        id: "linux-course-admin-2",
+        title: "Users, Groups, and sudo",
+        duration: "6 min",
+        body: "Linux is a multi-user system. Every file and process belongs to a user, and users belong to groups that grant extra rights, such as the audio group or the wheel or sudo group that may run administrator commands. whoami prints your user name, id shows your user number and every group you belong to, and groups lists just the group names.\n\nThe all-powerful account is root. Instead of logging in as root, you put sudo in front of one command, type your own password, and only that command runs with full rights. On Debian-style systems a new user is made with sudo adduser, and sudo usermod -aG followed by a group and a user name adds someone to a group; the -a matters, because without it the user is removed from their other groups. Group changes take effect at the next login. On Sona, users and their groups are declared in the configuration in /etc/nixos instead.",
+        takeaways: [
+          "whoami, id, and groups show who you are and which groups you belong to.",
+          "Use sudo for single commands instead of logging in as root.",
+          "usermod -aG adds a group; leaving out -a removes the user's other groups."
+        ],
+        commands: [
+          { label: "Show your user and groups", windows: "whoami /groups", linux: "id", sona: "id", mac: "id" },
+          { label: "Run one command as administrator", windows: "Run as Administrator (UAC)", linux: "sudo <command>", sona: "sudo <command>", mac: "sudo <command>" }
+        ]
+      },
+      {
+        id: "linux-course-admin-3",
+        title: "Permissions and Ownership: rwx, chmod, and chown",
+        duration: "7 min",
+        body: "Every file has an owner, a group, and three sets of permissions: one for the owner, one for the group, and one for everyone else. Each set can allow r (read), w (write), and x (execute, or enter for folders). ls -l shows them as a string like -rwxr-xr-x. Read it in groups of three: the owner may read, write, and run; the group and others may read and run.\n\nchmod changes permissions. chmod u+x script.sh lets the owner run a script. Numbers are a shortcut where read is 4, write is 2, and execute is 1, added together for each set: chmod 755 means rwx for the owner and r-x for the rest, and chmod 600 keeps a private file readable only by you. chown changes the owner, as in sudo chown josh:josh file.txt. Never use chmod 777 to make an error go away: it lets every user and program change the file, which is a security hole.",
+        takeaways: [
+          "Permissions come in three sets (owner, group, others), each with read, write, and execute.",
+          "In number form read is 4, write is 2, execute is 1: 755 for programs, 644 for normal files, 600 for private files.",
+          "chown changes the owner; chmod 777 is almost never the right fix."
+        ],
+        commands: [
+          { label: "Show permissions of files", windows: "icacls file.txt", linux: "ls -l", sona: "ls -l", mac: "ls -l" },
+          { label: "Make a script runnable", windows: "(Windows runs .ps1 by policy: Set-ExecutionPolicy RemoteSigned -Scope CurrentUser)", linux: "chmod u+x script.sh", sona: "chmod u+x script.sh", mac: "chmod u+x script.sh" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "lc2-q1", q: "Which command installs a package on Fedora?", choices: ["sudo dnf install name", "sudo pacman -S name", "winget install name", "brew install name"], answer: 0, explain: "Fedora uses dnf; Arch uses pacman -S." },
+      { id: "lc2-q2", q: "Which tool installs sandboxed desktop apps from Flathub on most distros?", choices: ["Flatpak", "regedit", "diskpart", "Time Machine"], answer: 0, explain: "Flatpak installs desktop apps from Flathub in their own sandbox." },
+      { id: "lc2-q3", q: "Why should you use sudo instead of logging in as root?", choices: ["sudo is faster", "Only the one command gets full rights, and you stay a normal user otherwise", "root cannot install packages", "sudo turns off the firewall"], answer: 1, explain: "Least privilege: elevate single commands only when needed." },
+      { id: "lc2-q4", q: "What happens if you run usermod -G audio josh without -a?", choices: ["Nothing", "Josh is removed from his other extra groups", "Josh is deleted", "The audio group is deleted"], answer: 1, explain: "Without -a, usermod replaces the user's group list instead of adding to it." },
+      { id: "lc2-q5", q: "What does chmod 755 give?", choices: ["Everyone can write", "Owner read, write, execute; group and others read and execute", "Only others can read", "Nobody can read"], answer: 1, explain: "7 = 4+2+1 (rwx) for the owner, 5 = 4+1 (r-x) for group and others." },
+      { id: "lc2-q6", q: "A script fails with 'Permission denied'. What is the safe fix?", choices: ["chmod 777 /", "chmod u+x script.sh", "Delete the script", "Reboot"], answer: 1, explain: "Add only the execute bit for the owner; 777 opens the file to everyone." }
+    ]
+  },
+  {
+    id: "linux-course-power",
+    number: 17,
+    level: "linux-course",
+    platform: "Linux / Sona",
+    title: "Linux Course 3: Services, Scripts, and Troubleshooting",
+    summary: "Control systemd services and timers, write safe Bash scripts, and track down problems with logs, disk, and network tools.",
+    lectures: [
+      {
+        id: "linux-course-power-1",
+        title: "systemd: Services, Timers, and Startup",
+        duration: "7 min",
+        body: "Almost every modern distro, Sona included, starts and watches background programs with systemd. Each background program is a unit, such as NetworkManager.service or bluetooth.service. systemctl status followed by a name tells you whether it is running and shows its last log lines. sudo systemctl restart restarts it, and sudo systemctl enable --now both starts it and starts it again at every boot. systemctl --failed lists units that crashed.\n\nThings that belong to your login, like PipeWire sound or Speech Dispatcher, run as user units: add --user and leave out sudo, as in systemctl --user status pipewire. systemd timers replace many old cron jobs; systemctl list-timers shows when each one runs next. On Sona, services are switched on in /etc/nixos rather than by enable, so a rebuild keeps them the way you declared them. Always read status before restarting anything that your screen reader or sound depends on.",
+        takeaways: [
+          "systemctl status, restart, and enable --now control services; systemctl --failed lists crashed units.",
+          "Login services such as PipeWire use systemctl --user without sudo.",
+          "systemctl list-timers shows scheduled jobs; on Sona, services are declared in /etc/nixos."
+        ],
+        commands: [
+          { label: "Check a service", windows: "Get-Service Spooler", linux: "systemctl status bluetooth", sona: "systemctl status bluetooth", mac: "launchctl list | grep -i bluetooth" },
+          { label: "List failed services", windows: "Get-Service | Where-Object Status -eq 'Stopped'", linux: "systemctl --failed", sona: "systemctl --failed", mac: "launchctl list (non-zero status column)" }
+        ]
+      },
+      {
+        id: "linux-course-power-2",
+        title: "Your First Bash Scripts",
+        duration: "7 min",
+        body: "A script is a text file of commands that run in order. Start it with the line #!/usr/bin/env bash so the system knows which shell to use, and add set -euo pipefail on the next line so the script stops at the first error instead of carrying on and doing damage. Save it, run chmod u+x on it, and start it with ./ followed by its name.\n\nVariables hold text: name=\"Josh\" (with no spaces around the equals sign), then use it as \"$name\". Always put variables in double quotes so file names with spaces work. $1 is the first word typed after the script name. An if test looks like if [ -f notes.txt ]; then echo found; fi, and a loop looks like for f in *.txt; do echo \"$f\"; done. Every command returns an exit code, where 0 means success; echo $? shows the last one. Test scripts on copies of your files first, and never put passwords inside them.",
+        takeaways: [
+          "Begin scripts with #!/usr/bin/env bash and set -euo pipefail, then chmod u+x and run with ./name.",
+          "Quote variables as \"$name\"; $1 is the first argument and $? the last exit code (0 means success).",
+          "Test on copies first and keep passwords out of scripts."
+        ],
+        commands: [
+          { label: "Run a script in the current folder", windows: ".\\backup.ps1", linux: "./backup.sh", sona: "./backup.sh", mac: "./backup.sh" },
+          { label: "Show the last exit code", windows: "$LASTEXITCODE (PowerShell)", linux: "echo $?", sona: "echo $?", mac: "echo $?" }
+        ]
+      },
+      {
+        id: "linux-course-power-3",
+        title: "Troubleshooting Linux: Logs, Disk, Memory, and Network",
+        duration: "7 min",
+        body: "Good troubleshooting starts with evidence. journalctl -b -p err lists only errors since this boot, and journalctl -u followed by a service name shows one service's story. dmesg (or journalctl -k) holds kernel and driver messages, which is where unplugged drives and failing hardware show up. If the computer restarted by surprise, journalctl -b -1 shows the boot before.\n\nA full disk breaks updates and saving, so check df -h, then find what is big with du -sh * | sort -h inside a folder. free -h shows memory, and top or htop lists the busiest processes. For the network, work from the bottom up: ip a shows addresses, ip route shows the gateway, ping 1.1.1.1 tests the internet without DNS, ping example.com tests DNS too, and ss -tulpn lists programs listening on ports. nmcli device wifi list shows Wi-Fi networks. Change one thing at a time and write down what you did.",
+        takeaways: [
+          "journalctl -b -p err, journalctl -u NAME, and dmesg show errors with evidence.",
+          "df -h and du -sh * | sort -h find full disks; free -h and top find memory and CPU hogs.",
+          "Test the network from the bottom up: ip a, ip route, ping an IP, then ping a name."
+        ],
+        commands: [
+          { label: "Show errors since boot", windows: "Get-WinEvent -LogName System -MaxEvents 30", linux: "journalctl -b -p err", sona: "journalctl -b -p err", mac: "log show --last 1h --predicate 'messageType == error'" },
+          { label: "Find what fills the disk", windows: "Get-ChildItem | Sort-Object Length -Descending", linux: "du -sh * | sort -h", sona: "du -sh * | sort -h", mac: "du -sh * | sort -h" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "lc3-q1", q: "Which command starts a service now and at every boot on most distros?", choices: ["sudo systemctl enable --now name", "systemctl list-timers", "ls -l", "sudo reboot"], answer: 0, explain: "enable --now both starts the unit and enables it for future boots." },
+      { id: "lc3-q2", q: "How do you check PipeWire, which runs as part of your login?", choices: ["sudo systemctl status pipewire", "systemctl --user status pipewire", "pacman -Ss pipewire", "chmod pipewire"], answer: 1, explain: "Login services are user units: add --user and leave out sudo." },
+      { id: "lc3-q3", q: "What does set -euo pipefail do near the top of a script?", choices: ["Makes it run faster", "Stops the script at the first error or unset variable", "Hides all output", "Gives it root rights"], answer: 1, explain: "It makes Bash stop on errors, unset variables, and failed pipes." },
+      { id: "lc3-q4", q: "Why should variables be written as \"$name\" in double quotes?", choices: ["It looks nicer", "So values with spaces stay as one piece", "Bash requires it for numbers", "It encrypts the value"], answer: 1, explain: "Unquoted variables split on spaces, breaking file names like 'My Notes.txt'." },
+      { id: "lc3-q5", q: "The computer rebooted by surprise. Which command shows the boot before this one?", choices: ["journalctl -b -1", "df -h", "ip a", "whoami"], answer: 0, explain: "journalctl -b -1 shows logs from the previous boot." },
+      { id: "lc3-q6", q: "ping 1.1.1.1 works but ping example.com fails. What is most likely broken?", choices: ["The network cable", "DNS name lookup", "The monitor", "The keyboard"], answer: 1, explain: "Reaching an IP but not a name points to DNS." }
+    ]
+  },
+  {
+    id: "mac-course-start",
+    number: 18,
+    level: "mac-course",
+    platform: "Mac",
+    title: "Mac Course 1: Getting Started with the Mac",
+    summary: "Find your way around macOS with the keyboard, use VoiceOver, and manage settings, apps, and updates.",
+    lectures: [
+      {
+        id: "mac-course-start-1",
+        title: "The Mac Desktop: Finder, Dock, Menu Bar, and Spotlight",
+        duration: "6 min",
+        body: "A Mac keyboard has Command, Option, and Control keys. Command does most of what Control does on Windows and Linux: Command+C copies, Command+V pastes, Command+Z undoes, Command+W closes a window, and Command+Q quits the whole app, because on a Mac closing the last window often leaves the app running. Command+Tab switches apps, and Command+Option+Escape opens Force Quit.\n\nThe menu bar for the active app is always along the top of the screen, not inside each window. The Dock holds favorite and running apps. Finder is the file manager and is always running. The quickest way to open anything is Spotlight: press Command+Space, type a few letters of an app, file, or setting, and press Return. With keyboard navigation turned on in System Settings, Keyboard, Tab moves between all controls, Control+F2 moves to the menu bar, and Control+F3 moves to the Dock.",
+        takeaways: [
+          "Command replaces Control for most shortcuts; Command+Q quits an app, Command+W closes a window.",
+          "Command+Space opens Spotlight to launch apps, files, and settings by name.",
+          "Turn on keyboard navigation in System Settings, Keyboard, so Tab reaches every control."
+        ],
+        commands: [
+          { label: "Search and open anything", windows: "Win key, then type", linux: "Super key, then type", sona: "Sona Menu, then type", mac: "Command+Space (Spotlight)" },
+          { label: "Close a frozen app", windows: "Ctrl+Shift+Esc (Task Manager)", linux: "kill <PID> (from ps or top)", sona: "kill <PID> (from ps or top)", mac: "Command+Option+Escape (Force Quit)" }
+        ]
+      },
+      {
+        id: "mac-course-start-2",
+        title: "VoiceOver: The Mac Screen Reader",
+        duration: "7 min",
+        body: "VoiceOver is built into every Mac. Command+F5 turns it on and off; on Macs with Touch ID you can also hold Command and press the Touch ID button three times. VoiceOver commands use the VO keys, Control and Option held together (you can also choose Caps Lock). VO+Right Arrow and VO+Left Arrow move to the next and previous item, VO+Space presses a button, and VO+Shift+Down Arrow interacts with a group, such as a table or web area, while VO+Shift+Up Arrow stops interacting.\n\nThe Rotor, opened with VO+U, lists headings, links, form controls, and windows so you can jump straight to one with the arrow keys. VO+H opens the Help menu, and VO+K starts keyboard help so you can press keys and hear what they do. VoiceOver Utility, opened with VO+F8, changes voices, speaking rate, verbosity, and braille displays. People coming from NVDA or Linda will find the ideas familiar, even though the keys are different.",
+        takeaways: [
+          "Command+F5 turns VoiceOver on and off; the VO keys are Control+Option (or Caps Lock).",
+          "VO+arrows move, VO+Space activates, VO+Shift+Down Arrow interacts with a group.",
+          "VO+U opens the Rotor, VO+H the Help menu, and VO+F8 VoiceOver Utility."
+        ],
+        commands: [
+          { label: "Turn the screen reader on or off", windows: "Ctrl+Win+Enter (Narrator)", linux: "Super+Alt+S (Orca on GNOME)", sona: "Linda starts at login (check with sona-reader)", mac: "Command+F5" },
+          { label: "List headings and links on a page", windows: "NVDA+F7 (NVDA Elements List)", linux: "Alt+Shift+H (Orca headings list)", sona: "H and K move by heading and link (NVDA-style browse keys in Linda)", mac: "VO+U (Rotor)" }
+        ]
+      },
+      {
+        id: "mac-course-start-3",
+        title: "System Settings, Apps, and Software Updates",
+        duration: "6 min",
+        body: "System Settings, opened from the Apple menu or with Spotlight, holds every Mac setting. Older Macs call it System Preferences. Accessibility has its own section with VoiceOver, Zoom, Display options like increased contrast and reduced motion, and Spoken Content. Pressing Option+Command+F5 opens the Accessibility Shortcuts panel from anywhere.\n\nApps come from the App Store, which checks and updates them, or from developers' websites as disk images (.dmg files) that you open and drag into the Applications folder. To remove most apps, move them from Applications to the Trash. macOS updates are in System Settings, General, Software Update. In Terminal, softwareupdate --list shows waiting updates and sudo softwareupdate --install --all installs them. Before any big update, make a Time Machine backup and plug in the power adapter. On Linux and Sona the matching jobs are your package manager and sona update.",
+        takeaways: [
+          "System Settings (System Preferences on older Macs) has an Accessibility section; Option+Command+F5 opens shortcuts.",
+          "Apps install from the App Store or by dragging from a .dmg into Applications.",
+          "Software Update lives in System Settings, General, or in Terminal with softwareupdate --list."
+        ],
+        commands: [
+          { label: "List waiting system updates", windows: "Settings -> Windows Update", linux: "apt list --upgradable", sona: "sona update (applies the newest Sona)", mac: "softwareupdate --list" },
+          { label: "Show computer hardware details", windows: "systeminfo", linux: "lscpu && free -h", sona: "lscpu && free -h", mac: "system_profiler SPHardwareDataType" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "mc1-q1", q: "On a Mac, which shortcut quits the whole app, not just the window?", choices: ["Command+W", "Command+Q", "Control+Q", "Alt+F4"], answer: 1, explain: "Command+Q quits; Command+W only closes the current window." },
+      { id: "mc1-q2", q: "Which shortcut opens Spotlight search?", choices: ["Command+Space", "Control+Escape", "Command+F5", "Option+Tab"], answer: 0, explain: "Command+Space opens Spotlight for apps, files, and settings." },
+      { id: "mc1-q3", q: "Which shortcut turns VoiceOver on and off?", choices: ["Command+F5", "Ctrl+Win+Enter", "Super+Alt+S", "Command+Tab"], answer: 0, explain: "Command+F5 toggles VoiceOver." },
+      { id: "mc1-q4", q: "Which keys make up the VoiceOver (VO) modifier by default?", choices: ["Shift+Command", "Control+Option", "Command+Tab", "Fn+Shift"], answer: 1, explain: "VO is Control+Option held together (Caps Lock can be chosen too)." },
+      { id: "mc1-q5", q: "What does the VoiceOver Rotor (VO+U) do?", choices: ["Rotates the screen", "Lists headings, links, controls, and windows to jump to", "Restarts the Mac", "Changes the wallpaper"], answer: 1, explain: "The Rotor lets you pick a list of headings, links, and more, then jump with arrows." },
+      { id: "mc1-q6", q: "Which Terminal command lists waiting macOS updates?", choices: ["sudo apt upgrade", "softwareupdate --list", "winget upgrade", "brew doctor"], answer: 1, explain: "softwareupdate --list shows available macOS updates." }
+    ]
+  },
+  {
+    id: "mac-course-files",
+    number: 19,
+    level: "mac-course",
+    platform: "Mac",
+    title: "Mac Course 2: Files, Terminal, and Homebrew",
+    summary: "Manage files in Finder, learn the Mac folder layout, use Terminal and zsh, and install tools with Homebrew.",
+    lectures: [
+      {
+        id: "mac-course-files-1",
+        title: "Finder, Folders, and the Mac File System",
+        duration: "6 min",
+        body: "macOS is built on a Unix core, so like Linux it has one folder tree starting at / with no drive letters. Your files are in /Users/yourname, also written as ~, with Desktop, Documents, and Downloads inside. Apps live in /Applications. Your app settings are in ~/Library, which Finder hides. Other drives and USB sticks appear under /Volumes. Modern Macs format their drives with APFS.\n\nIn Finder, Command+Shift+H opens your home folder, Command+Shift+A opens Applications, and Command+Shift+G opens Go to Folder, where you can type any path. Command+Down Arrow opens the selected item, Command+Up Arrow goes to the parent folder, Return renames, and Command+Delete moves an item to the Trash. Command+Shift+Period shows or hides hidden files. Command+I opens Get Info with size, kind, and permissions. Because the tree is Unix-style, paths you learned on Linux and Sona look very similar on a Mac.",
+        takeaways: [
+          "One tree from / : home is /Users/yourname (~), apps in /Applications, other drives in /Volumes.",
+          "Command+Shift+G goes to any path; Command+Down Arrow opens and Command+Up Arrow goes up.",
+          "Return renames, Command+Delete moves to Trash, Command+Shift+Period shows hidden files."
+        ],
+        commands: [
+          { label: "Open the current folder in the file manager", windows: "explorer .", linux: "xdg-open .", sona: "xdg-open .", mac: "open ." },
+          { label: "List all files including hidden", windows: "dir /a", linux: "ls -la", sona: "ls -la", mac: "ls -la" }
+        ]
+      },
+      {
+        id: "mac-course-files-2",
+        title: "Terminal and the zsh Shell",
+        duration: "7 min",
+        body: "Terminal is in Applications, Utilities, or one Spotlight search away. Since macOS Catalina the default shell is zsh, which behaves almost exactly like Bash for everyday work, and its settings file is ~/.zshrc. ls, cd, pwd, mkdir, cp, mv, grep, find, and man all work as they do on Linux. VoiceOver reads Terminal output; VO+Shift+Down Arrow interacts with the text so you can read it line by line.\n\nThe Mac also has commands of its own. open opens a file or folder as if you double-clicked it, and open -a TextEdit notes.txt picks the app. pbcopy and pbpaste connect the clipboard to the shell, so ls | pbcopy copies a folder list. mdfind searches with Spotlight from the command line. say \"hello\" speaks text aloud, which makes a handy alert at the end of a long job. Some Mac tools use options that differ from Linux, so read man pages before copying commands from a Linux guide.",
+        takeaways: [
+          "zsh is the default shell since Catalina; its settings are in ~/.zshrc.",
+          "open, pbcopy, pbpaste, mdfind, and say are handy Mac-only commands.",
+          "Most Linux commands work, but some options differ, so check man pages."
+        ],
+        commands: [
+          { label: "Copy command output to the clipboard", windows: "dir | clip", linux: "ls | xclip -selection clipboard", sona: "ls | xclip -selection clipboard", mac: "ls | pbcopy" },
+          { label: "Search files by content and name", windows: "findstr /s /i \"word\" *", linux: "grep -rn \"word\" .", sona: "grep -rn \"word\" .", mac: "mdfind \"word\"" }
+        ]
+      },
+      {
+        id: "mac-course-files-3",
+        title: "Homebrew and Developer Tools",
+        duration: "6 min",
+        body: "macOS has no built-in package manager for command line tools, so most Mac users install Homebrew from brew.sh. First install Apple's Command Line Tools with xcode-select --install, which brings git, make, and compilers. On Apple silicon Macs Homebrew lives in /opt/homebrew; on Intel Macs it uses /usr/local.\n\nbrew search finds packages, brew install adds a command line tool such as wget or ffmpeg, and brew install --cask installs a full desktop app such as VLC or Firefox. brew update refreshes the list of packages, brew upgrade updates everything you installed, brew list shows what you have, and brew uninstall removes something. brew doctor checks for common setup problems. Homebrew is to the Mac what apt is to Ubuntu, winget is to Windows, and nix profile is to Sona. Install only what you need, and read what a formula does before you install it.",
+        takeaways: [
+          "Run xcode-select --install first to get git and compilers.",
+          "brew install adds tools; brew install --cask adds desktop apps; brew upgrade updates them.",
+          "Homebrew lives in /opt/homebrew on Apple silicon and /usr/local on Intel Macs."
+        ],
+        commands: [
+          { label: "Update every installed package", windows: "winget upgrade --all", linux: "sudo apt update && sudo apt upgrade", sona: "nix profile upgrade --all", mac: "brew update && brew upgrade" },
+          { label: "Install developer tools", windows: "winget install Git.Git", linux: "sudo apt install build-essential git", sona: "nix-shell -p git gcc", mac: "xcode-select --install" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "mc2-q1", q: "Where is your home folder on a Mac?", choices: ["C:\\Users\\name", "/Users/name", "/home/name", "/Applications"], answer: 1, explain: "macOS keeps home folders in /Users; Linux uses /home." },
+      { id: "mc2-q2", q: "Which Finder shortcut opens Go to Folder so you can type a path?", choices: ["Command+Shift+G", "Command+Q", "Control+L", "Command+F5"], answer: 0, explain: "Command+Shift+G opens Go to Folder." },
+      { id: "mc2-q3", q: "What is the default shell in Terminal since macOS Catalina?", choices: ["PowerShell", "zsh", "fish", "CMD"], answer: 1, explain: "Apple switched the default shell from Bash to zsh in Catalina." },
+      { id: "mc2-q4", q: "Which Mac command sends text to the clipboard?", choices: ["clip", "pbcopy", "xclip", "copy-con"], answer: 1, explain: "pbcopy copies standard input to the clipboard; pbpaste pastes it." },
+      { id: "mc2-q5", q: "Which Homebrew command installs a desktop app such as VLC?", choices: ["brew install --cask vlc", "brew doctor vlc", "apt install vlc", "open vlc"], answer: 0, explain: "Casks install full desktop apps; plain brew install adds command line tools." },
+      { id: "mc2-q6", q: "What should you install before Homebrew on a new Mac?", choices: ["Windows", "The Command Line Tools (xcode-select --install)", "A second monitor", "Flatpak"], answer: 1, explain: "Homebrew needs Apple's Command Line Tools for git and compilers." }
+    ]
+  },
+  {
+    id: "mac-course-support",
+    number: 20,
+    level: "mac-course",
+    platform: "Mac",
+    title: "Mac Course 3: Backups, Security, and Mac Support",
+    summary: "Back up with Time Machine, protect a Mac with FileVault, Gatekeeper, and the firewall, and fix problems with Activity Monitor, logs, and Recovery.",
+    lectures: [
+      {
+        id: "mac-course-support-1",
+        title: "Time Machine and iCloud",
+        duration: "6 min",
+        body: "Time Machine is the Mac's built-in backup. Plug in an external drive, open System Settings, General, Time Machine, and add the drive as a backup disk. From then on it backs up every hour, keeping hourly copies for a day, daily copies for a month, and weekly copies until the drive fills. You can restore one file, a whole folder, or the entire Mac from Recovery or with Migration Assistant on a new Mac.\n\nIn Terminal, tmutil startbackup starts a backup now, tmutil latestbackup shows the newest one, and tmutil listbackups lists them all. iCloud Drive keeps Desktop and Documents in sync across Apple devices, but sync is not a backup: delete a file on one device and it disappears from the others. Follow the 3-2-1 rule here too: three copies, on two kinds of storage, with one away from home. The same idea applies on Sona with rsync, git, and system generations.",
+        takeaways: [
+          "Time Machine backs up hourly to an external drive and can restore a file or a whole Mac.",
+          "tmutil startbackup and tmutil listbackups control backups from Terminal.",
+          "iCloud sync is not a backup; follow the 3-2-1 rule on every system."
+        ],
+        commands: [
+          { label: "Start a backup now", windows: "wbadmin start backup (or File History)", linux: "rsync -avh ~/ /media/backup/home/", sona: "rsync -avh ~/ /run/media/$USER/backup/home/", mac: "tmutil startbackup" },
+          { label: "List backups", windows: "wbadmin get versions", linux: "ls /media/backup", sona: "ls /run/media/$USER/backup", mac: "tmutil listbackups" }
+        ]
+      },
+      {
+        id: "mac-course-support-2",
+        title: "Mac Security: FileVault, Gatekeeper, Firewall, and Passwords",
+        duration: "7 min",
+        body: "FileVault encrypts the whole drive, so a lost or stolen Mac does not give away your files. Turn it on in System Settings, Privacy and Security, and store the recovery key somewhere safe; fdesetup status tells you whether it is on. Gatekeeper checks that downloaded apps are signed and checked by Apple before they open. If an app is blocked, you can allow it in Privacy and Security, but only when you trust where it came from. spctl --status shows whether Gatekeeper is on.\n\nThe built-in firewall, in System Settings, Network, Firewall, blocks unwanted incoming connections. Saved passwords and passkeys live in the Keychain, and newer macOS versions have a Passwords app that shows them. Privacy and Security also controls which apps may use the microphone, camera, files, and Accessibility; screen readers, automation tools, and remote help apps need the Accessibility permission to work. Keep macOS updated, use a strong login password, and turn on two-factor authentication for your Apple Account.",
+        takeaways: [
+          "FileVault encrypts the drive; keep the recovery key safe and check with fdesetup status.",
+          "Gatekeeper blocks unsigned apps; the firewall blocks unwanted incoming connections.",
+          "Privacy and Security controls microphone, camera, files, and Accessibility permissions."
+        ],
+        commands: [
+          { label: "Check drive encryption", windows: "manage-bde -status", linux: "lsblk -f (look for crypto_LUKS)", sona: "lsblk -f (look for crypto_LUKS)", mac: "fdesetup status" },
+          { label: "Check the firewall", windows: "Get-NetFirewallProfile", linux: "sudo ufw status (or firewall-cmd --state)", sona: "sudo iptables -L -n (or sudo nft list ruleset)", mac: "/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate" }
+        ]
+      },
+      {
+        id: "mac-course-support-3",
+        title: "Fixing Mac Problems: Activity Monitor, Logs, Safe Mode, and Recovery",
+        duration: "7 min",
+        body: "When a Mac is slow, open Activity Monitor from Spotlight. Its CPU, Memory, Energy, Disk, and Network tabs list what each app uses; the Memory tab's Memory Pressure tells you whether the Mac needs more RAM or fewer open apps. In Terminal, top -o cpu lists the busiest processes. Console, or log show --last 1h in Terminal, shows system logs, and launchctl list shows background services, which macOS runs with launchd instead of systemd.\n\nIf a Mac will not start normally, try Safe Mode, which loads only essential software. On Apple silicon, shut down, hold the power button until startup options appear, select the disk, hold Shift, and choose Continue in Safe Mode; on Intel Macs, hold Shift while starting. macOS Recovery can reinstall macOS, restore from Time Machine, and run Disk Utility First Aid. Reach it on Apple silicon by holding the power button at startup and choosing Options, or on Intel by holding Command+R. Apple silicon Macs run Windows and Linux in virtual machines such as UTM or Parallels.",
+        takeaways: [
+          "Activity Monitor shows CPU, memory pressure, energy, disk, and network use per app.",
+          "log show and Console read logs; launchctl manages launchd background services.",
+          "Safe Mode and macOS Recovery (power button on Apple silicon, Command+R on Intel) fix startup problems."
+        ],
+        commands: [
+          { label: "Show the busiest processes", windows: "Ctrl+Shift+Esc (Task Manager)", linux: "top", sona: "top (or htop)", mac: "top -o cpu" },
+          { label: "Check and repair a drive", windows: "chkdsk C: /scan", linux: "sudo fsck /dev/sdX1 (unmounted)", sona: "sudo fsck /dev/sdX1 (unmounted)", mac: "diskutil verifyVolume /" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "mc3-q1", q: "How often does Time Machine back up by default?", choices: ["Once a year", "Every hour", "Only when you shut down", "Never by itself"], answer: 1, explain: "Time Machine makes hourly backups to the chosen backup disk." },
+      { id: "mc3-q2", q: "Why is iCloud Drive sync not a real backup?", choices: ["It is too slow", "Deleting a file on one device deletes it everywhere", "It only stores music", "It needs a printer"], answer: 1, explain: "Sync mirrors changes, including mistakes; backups keep older versions." },
+      { id: "mc3-q3", q: "What does FileVault do?", choices: ["Speeds up Wi-Fi", "Encrypts the whole drive", "Backs up to iCloud", "Installs apps"], answer: 1, explain: "FileVault is full-disk encryption; check it with fdesetup status." },
+      { id: "mc3-q4", q: "Which macOS feature blocks downloaded apps that are not signed and checked by Apple?", choices: ["Gatekeeper", "Spotlight", "Dock", "Rotor"], answer: 0, explain: "Gatekeeper verifies app signatures and notarization before opening." },
+      { id: "mc3-q5", q: "What does macOS use instead of systemd to run background services?", choices: ["cron only", "launchd (controlled with launchctl)", "Task Scheduler", "Flatpak"], answer: 1, explain: "launchd starts and manages services on macOS." },
+      { id: "mc3-q6", q: "How do you reach macOS Recovery on an Apple silicon Mac?", choices: ["Hold Command+R", "Hold the power button at startup and choose Options", "Press F8", "Hold Escape"], answer: 1, explain: "Apple silicon uses the power button; Command+R is for Intel Macs." }
+    ]
+  }
+);
+
+FLASHCARDS.push(
+  { id: "fc-37", deck: "Linux Course", front: "Find Your Distro", back: "cat /etc/os-release names the distribution; uname -r shows the kernel version." },
+  { id: "fc-38", deck: "Linux Course", front: "Install on Any Distro", back: "apt install (Debian, Ubuntu), dnf install (Fedora), pacman -S (Arch), nix profile add or Sona Manager (Sona)." },
+  { id: "fc-39", deck: "Linux Course", front: "Permission Numbers", back: "Read 4, write 2, execute 1. 755 for programs, 644 for normal files, 600 for private files. Avoid 777." },
+  { id: "fc-40", deck: "Linux Course", front: "Errors Since Boot", back: "journalctl -b -p err lists errors since this boot; journalctl -b -1 shows the boot before." },
+  { id: "fc-41", deck: "Mac Course", front: "VoiceOver Basics", back: "Command+F5 toggles VoiceOver. VO is Control+Option. VO+arrows move, VO+Space activates, VO+U opens the Rotor." },
+  { id: "fc-42", deck: "Mac Course", front: "Spotlight and Force Quit", back: "Command+Space opens Spotlight. Command+Option+Escape opens Force Quit. Command+Q quits an app." },
+  { id: "fc-43", deck: "Mac Course", front: "Homebrew", back: "brew install for tools, brew install --cask for apps, brew update && brew upgrade to update everything." },
+  { id: "fc-44", deck: "Mac Course", front: "Time Machine", back: "Hourly backups to an external drive. tmutil startbackup starts one now; tmutil listbackups lists them." }
+);
+
+// ---- Screen Reader Course and Typing and Keyboard Course (added in 1.2.0) ----
+// 8 modules, 24 lectures, 48 quiz questions, and 8 flashcards. The Typing course goes with
+// the Keyboard page (Key Explorer, Guided Keyboard Tour, Typing Practice) in keyboard.js.
+
+LEVELS.push(
+  { id: "screen-readers", name: "Screen Reader Course: Every Kind of Screen Reader", summary: "How screen readers work, and how to use NVDA, JAWS, Narrator, VoiceOver on the Mac and iPhone, TalkBack, Orca, Linda, ChromeVox, and braille displays." },
+  { id: "typing", name: "Typing and Keyboard Course: Every Key Explained", summary: "Touch typing from the home row out, every key on the keyboard and why it matters, and the shortcuts that save time. Use the Keyboard page to hear any key to practice with 110 sentence lessons, from simple to compound, complex, and compound-complex sentences, each explaining its punctuation keys, and to play four typing quizzes from easy to expert." }
+);
+
+MODULES.push(
+  {
+    id: "sr-basics",
+    number: 21,
+    level: "screen-readers",
+    platform: "Cross-Platform",
+    title: "Screen Reader Course 1: How Screen Readers Work",
+    summary: "What a screen reader does, speech voices and braille, and the big ideas shared by every screen reader: browse mode, focus mode, and reading commands.",
+    lectures: [
+      {
+        id: "sr-basics-1",
+        title: "What a Screen Reader Does",
+        duration: "6 min",
+        body: "A screen reader is a program that turns what is on the screen into speech or braille. It does not look at pictures of the screen the way eyes do. Instead, each app tells the operating system what is in its window: a button named Save, a check box that is ticked, a heading, a link, or a line of text. This information travels through an accessibility interface: UI Automation and IAccessible2 on Windows, AT-SPI on Linux and Sona, the Accessibility API on the Mac and iPhone, and the Accessibility framework on Android.\n\nThe screen reader listens to that information and tells you where the focus is and what changed. When an app is built well, every control has a name, a role, and a state. When it is not, you hear things like unlabeled button. That is why accessible design matters so much. Screen readers also let you read the whole screen without moving the focus, so you can explore before you act. Every major system now has at least one screen reader built in or free to download.",
+        takeaways: [
+          "Screen readers turn app information into speech or braille through an accessibility interface.",
+          "Good controls have a name, a role (button, link, check box), and a state (ticked, expanded).",
+          "Unlabeled buttons are an app problem, not a user mistake."
+        ],
+        commands: [
+          { label: "Turn the built-in screen reader on or off", windows: "Ctrl+Win+Enter (Narrator)", linux: "Super+Alt+S (Orca on GNOME)", sona: "Linda starts at login (check with sona-reader)", mac: "Command+F5 (VoiceOver)" },
+          { label: "Stop speech right now", windows: "Ctrl (NVDA, JAWS, Narrator)", linux: "Ctrl (Orca)", sona: "Ctrl (Linda)", mac: "Control (VoiceOver)" }
+        ]
+      },
+      {
+        id: "sr-basics-2",
+        title: "Voices, Speech Rate, and Braille Displays",
+        duration: "7 min",
+        body: "A screen reader needs a voice, called a speech synthesizer. Some voices, like eSpeak NG, sound robotic but stay clear at very fast speeds and speak many languages. Others, like RHVoice, Microsoft's natural voices, Apple's Siri voices, and neural voices such as Piper, sound more human. Many experienced users speed speech up a lot over time, because it saves hours. Change one setting at a time: rate, pitch, volume, and how much punctuation is spoken.\n\nA refreshable braille display is a device with a row of cells, usually 14 to 80, where small pins rise and fall to form braille characters. It connects by USB or Bluetooth. Routing buttons above each cell move the cursor to that spot, and navigation keys pan along the line. Braille can be uncontracted, spelling every letter, or contracted, which uses short forms; Unified English Braille (UEB) is the standard in most English-speaking countries. Braille is essential for deafblind users and very helpful for spelling, coding, and proofreading. NVDA, JAWS, Narrator, VoiceOver, TalkBack, and Orca with BRLTTY all support braille displays.",
+        takeaways: [
+          "Robotic voices like eSpeak NG stay clear at high speed; natural voices are easier for beginners.",
+          "Braille displays raise pins in cells; routing buttons move the cursor to a cell.",
+          "Contracted braille uses short forms; Unified English Braille is the common standard."
+        ],
+        commands: [
+          { label: "Test speech without the screen reader", windows: "PowerShell: Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak('hello')", linux: "spd-say \"hello\"", sona: "spd-say \"hello\"", mac: "say \"hello\"" },
+          { label: "Make speech faster", windows: "NVDA: NVDA+Ctrl+Up Arrow when Rate is chosen in the settings ring", linux: "Orca preferences: Orca+Space, Voice", sona: "Linda settings (NVDA-style speech settings)", mac: "VoiceOver: VO+Command+Right Arrow to choose Rate, then VO+Command+Up Arrow" }
+        ]
+      },
+      {
+        id: "sr-basics-3",
+        title: "Browse Mode, Focus Mode, and Reading Commands",
+        duration: "7 min",
+        body: "On web pages and documents, most screen readers use two modes. In browse mode (also called virtual cursor or scan mode), single letters become quick navigation keys: H jumps to the next heading, K to the next link, and so on, and the arrow keys read line by line. In focus mode (also called forms mode), keys go straight to the control, so you can type in an edit box. NVDA and Linda switch with NVDA+Space; JAWS changes automatically or with Enter on an edit field; Narrator uses Caps Lock+Space for scan mode.\n\nEvery screen reader also has reading commands: read the current line, word, or character, read everything from here (Say All), and spell a word. Learning to read by heading is the biggest time saver on the web, because good pages put a heading above each section. Lists of elements show all headings, links, or form fields at once so you can jump to one. When you are unsure what a key does, turn on keyboard help (NVDA+1 in NVDA, Insert+1 in JAWS, Orca+H in Orca, VO+K on the Mac) and press keys to hear what they do without doing them.",
+        takeaways: [
+          "Browse mode turns letters into quick keys; focus mode sends keys to the control for typing.",
+          "Navigating by heading (H) is the fastest way to skim a web page.",
+          "Keyboard help modes (NVDA+1, Insert+1, Orca+H, VO+K) are safe ways to learn keys."
+        ],
+        commands: [
+          { label: "Turn on keyboard help", windows: "NVDA+1 (NVDA) / Insert+1 (JAWS)", linux: "Orca+H (Orca learn mode)", sona: "NVDA+1 style input help in Linda", mac: "VO+K (VoiceOver keyboard help)" },
+          { label: "Read everything from here (Say All)", windows: "NVDA+Down Arrow (NVDA) / Insert+Down Arrow (JAWS)", linux: "Orca: Number Pad Plus (desktop) or Orca+Semicolon (laptop)", sona: "Linda: NVDA+Down Arrow style Say All", mac: "VO+A" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "srb-q1", q: "How does a screen reader learn what is in an app's window?", choices: ["It takes photos with the webcam", "Through an accessibility interface that apps report to", "It guesses from the sound card", "From the printer"], answer: 1, explain: "Apps report names, roles, and states through interfaces like UI Automation, AT-SPI, and the Accessibility API." },
+      { id: "srb-q2", q: "What three things should every control report?", choices: ["Color, size, and font", "Name, role, and state", "Price, date, and author", "Speed, pitch, and volume"], answer: 1, explain: "A name (Save), a role (button), and a state (pressed, ticked) make a control understandable." },
+      { id: "srb-q3", q: "What do routing buttons on a braille display do?", choices: ["Turn the display off", "Move the cursor to the cell above the button", "Change the voice", "Print the page"], answer: 1, explain: "Each routing button moves the cursor to the character in its cell." },
+      { id: "srb-q4", q: "Why do many experienced users like eSpeak NG?", choices: ["It sounds the most human", "It stays clear at very fast speech rates", "It only works on phones", "It costs the most"], answer: 1, explain: "Formant voices like eSpeak NG stay crisp at high speed and support many languages." },
+      { id: "srb-q5", q: "In browse mode on a web page, what does the H key usually do?", choices: ["Opens help", "Moves to the next heading", "Types the letter h into the page", "Goes home"], answer: 1, explain: "In browse mode, H is the quick key for the next heading." },
+      { id: "srb-q6", q: "Which key turns on NVDA's input help, where keys are explained but not run?", choices: ["NVDA+1", "Alt+F4", "Ctrl+Z", "F5"], answer: 0, explain: "NVDA+1 toggles input help; press it again to turn it off." }
+    ]
+  },
+  {
+    id: "sr-windows",
+    number: 22,
+    level: "screen-readers",
+    platform: "Windows",
+    title: "Screen Reader Course 2: NVDA, JAWS, and Narrator on Windows",
+    summary: "The three main Windows screen readers: free NVDA, paid JAWS, and built-in Narrator, with the keys you need for each.",
+    lectures: [
+      {
+        id: "sr-windows-1",
+        title: "NVDA: The Free and Open Source Screen Reader",
+        duration: "7 min",
+        body: "NVDA, NonVisual Desktop Access, is a free and open source screen reader for Windows made by NV Access, a charity founded by two blind developers. You can install it or run a portable copy from a USB stick. The NVDA key is Insert on the desktop layout; you can also choose Caps Lock, which suits laptops. If the desktop shortcut was made at install, Control+Alt+N starts it, and NVDA+Q quits.\n\nNVDA+N opens the NVDA menu with Preferences, Tools, and Help. NVDA+Space switches between browse and focus mode, NVDA+F7 opens the Elements List of links, headings, and landmarks, NVDA+T reads the window title, and NVDA+Tab reads the focused control again. NVDA+F2 passes the next key straight to the app. Speech Viewer, in the Tools menu, shows everything NVDA says as text, which is great for sighted helpers. Add-ons from the Add-on Store add voices and features. Sona's Linda uses NVDA-style keys, so NVDA skills carry over to Sona.",
+        takeaways: [
+          "NVDA is free and open source; the NVDA key is Insert, or Caps Lock on the laptop layout.",
+          "NVDA+N opens the menu, NVDA+Space toggles modes, NVDA+F7 lists elements, NVDA+Q quits.",
+          "Linda on Sona uses NVDA-style keys, so the same habits work on both."
+        ],
+        commands: [
+          { label: "Start NVDA", windows: "Ctrl+Alt+N", linux: "(Windows only; use Orca)", sona: "(Linda is already running)", mac: "(Windows only; use VoiceOver)" },
+          { label: "Open the list of headings and links", windows: "NVDA+F7", linux: "Alt+Shift+H (Orca headings list)", sona: "Linda: NVDA-style browse keys (H, K)", mac: "VO+U (Rotor)" }
+        ]
+      },
+      {
+        id: "sr-windows-2",
+        title: "JAWS: Job Access With Speech",
+        duration: "7 min",
+        body: "JAWS, Job Access With Speech, from Freedom Scientific (part of Vispero), is a paid Windows screen reader used widely in workplaces and schools. Without a license it runs in a demo mode for about 40 minutes at a time, which is enough to practice. The JAWS key is Insert, or Caps Lock in the laptop layout. Insert+J opens the JAWS window with settings and help.\n\nJAWS uses the virtual PC cursor on web pages, much like NVDA's browse mode; Insert+Z turns it off and on. It switches into forms mode by itself when you move into an edit field and press Enter. Insert+F6 lists headings, Insert+F7 lists links, and Insert+F5 lists form fields. Insert+T reads the title, Insert+Down Arrow reads everything, and Insert+3 passes the next key to the app. When you are lost, Insert+F1 explains where you are and Insert+H lists the hot keys of the current app. Many workplace programs come with JAWS scripts that make them easier to use.",
+        takeaways: [
+          "JAWS is paid, with a 40-minute demo mode; the JAWS key is Insert or Caps Lock.",
+          "Insert+F6 headings, Insert+F7 links, Insert+F5 form fields; Insert+Z toggles the virtual cursor.",
+          "Insert+F1 explains where you are and Insert+H lists the app's hot keys."
+        ],
+        commands: [
+          { label: "Get help for where you are", windows: "Insert+F1 (JAWS) / NVDA+1 then keys (NVDA)", linux: "Orca+H (learn mode)", sona: "NVDA-style input help in Linda", mac: "VO+H (Help menu)" },
+          { label: "Pass the next key to the app", windows: "Insert+3 (JAWS) / NVDA+F2 (NVDA)", linux: "Orca+BackSpace (bypass mode)", sona: "NVDA+F2 style pass-through in Linda", mac: "VO+Tab" }
+        ]
+      },
+      {
+        id: "sr-windows-3",
+        title: "Narrator: Built Into Every Windows Computer",
+        duration: "6 min",
+        body: "Narrator comes with every copy of Windows, so it works on any Windows computer, even one you have never used before. Control+Windows+Enter turns it on and off, and you can also turn it on at the sign-in screen. The Narrator key is Caps Lock or Insert. Narrator+F1 shows the full list of commands, and Windows+Control+N opens Narrator settings, where you choose voices, speed, and the keyboard layout.\n\nCaps Lock+Space turns scan mode on and off; in scan mode, H moves by headings, K by links, and the arrows read line by line, the same ideas as NVDA and JAWS. Narrator works well with Microsoft Edge, Office, and Windows settings, and newer versions use Microsoft's natural voices, which sound very human. Even if you use NVDA or JAWS every day, knowing Narrator means you can always set up or fix a Windows computer, because it is there from the first screen of installation.",
+        takeaways: [
+          "Control+Windows+Enter starts Narrator on any Windows computer, even at sign-in.",
+          "The Narrator key is Caps Lock or Insert; Narrator+F1 lists all commands.",
+          "Caps Lock+Space toggles scan mode, which works like browse mode."
+        ],
+        commands: [
+          { label: "Open screen reader settings", windows: "Win+Ctrl+N (Narrator) / NVDA+N (NVDA)", linux: "Orca+Space", sona: "Sona Manager or Linda settings", mac: "VO+F8 (VoiceOver Utility)" },
+          { label: "Switch scan or browse mode", windows: "Caps Lock+Space (Narrator) / NVDA+Space (NVDA)", linux: "Orca+Z toggles structural navigation keys", sona: "NVDA+Space style in Linda", mac: "VO+Shift+Down Arrow to interact with a web area" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "srw-q1", q: "Which Windows screen reader is free and open source?", choices: ["JAWS", "NVDA", "ZoomText", "Dragon"], answer: 1, explain: "NVDA from NV Access is free and open source." },
+      { id: "srw-q2", q: "Which key opens the NVDA menu?", choices: ["NVDA+N", "Insert+J", "Ctrl+Alt+Delete", "Alt+F4"], answer: 0, explain: "NVDA+N opens the NVDA menu; Insert+J opens the JAWS window." },
+      { id: "srw-q3", q: "In JAWS, which key lists the headings on a web page?", choices: ["Insert+F6", "Insert+Q", "F5", "Ctrl+H"], answer: 0, explain: "Insert+F6 lists headings; Insert+F7 lists links." },
+      { id: "srw-q4", q: "What happens if you run JAWS without a license?", choices: ["It deletes itself", "It runs in demo mode for about 40 minutes at a time", "It only speaks numbers", "It cannot start"], answer: 1, explain: "Demo mode lets you practice for about 40 minutes before restarting Windows." },
+      { id: "srw-q5", q: "Which shortcut turns Narrator on and off?", choices: ["Ctrl+Win+Enter", "Command+F5", "Super+Alt+S", "Ctrl+Alt+Z"], answer: 0, explain: "Control+Windows+Enter toggles Narrator." },
+      { id: "srw-q6", q: "Why is it worth knowing Narrator even if you use NVDA?", choices: ["Narrator is faster", "It is on every Windows computer, even during setup", "NVDA does not read web pages", "Narrator costs less than NVDA"], answer: 1, explain: "Narrator is always there, so you can set up or fix any Windows computer." }
+    ]
+  },
+  {
+    id: "sr-apple",
+    number: 23,
+    level: "screen-readers",
+    platform: "Mac",
+    title: "Screen Reader Course 3: VoiceOver on the Mac, iPhone, and iPad",
+    summary: "Apple's built-in VoiceOver: keyboard commands on the Mac and touch gestures on the iPhone and iPad.",
+    lectures: [
+      {
+        id: "sr-apple-1",
+        title: "VoiceOver on the Mac",
+        duration: "7 min",
+        body: "VoiceOver is built into every Mac. Command+F5 turns it on and off. Its commands use the VO keys, Control and Option held together, or Caps Lock if you choose it in VoiceOver Utility. VO+Right Arrow and VO+Left Arrow move to the next and previous item, VO+Space activates it, and VO+A reads from here on. Pressing Control stops speech.\n\nVoiceOver groups things like toolbars, tables, and web areas. To go inside a group, interact with VO+Shift+Down Arrow; to come back out, VO+Shift+Up Arrow. The Rotor, VO+U, lists headings, links, form controls, and windows; Left and Right Arrow change the list, Up and Down pick an item. Quick Nav, turned on by pressing Left and Right Arrow together, lets the arrows move without VO keys. VO+H opens the Help menu, VO+K starts keyboard help, and VO+F8 opens VoiceOver Utility for voices, speech rate, verbosity, and braille.",
+        takeaways: [
+          "Command+F5 toggles VoiceOver; VO is Control+Option (or Caps Lock).",
+          "VO+Shift+Down Arrow interacts with a group; VO+Shift+Up Arrow stops interacting.",
+          "VO+U opens the Rotor; Quick Nav (Left+Right Arrow together) moves with arrows alone."
+        ],
+        commands: [
+          { label: "Move to the next item", windows: "Tab or Down Arrow (NVDA browse mode)", linux: "Tab or Down Arrow (Orca)", sona: "Tab or Down Arrow (Linda)", mac: "VO+Right Arrow" },
+          { label: "Activate the current item", windows: "Enter or Space", linux: "Enter or Space", sona: "Enter or Space", mac: "VO+Space" }
+        ]
+      },
+      {
+        id: "sr-apple-2",
+        title: "VoiceOver on the iPhone and iPad: Gestures",
+        duration: "7 min",
+        body: "On the iPhone and iPad, turn VoiceOver on in Settings, Accessibility, VoiceOver, or ask Siri to turn on VoiceOver. Set the Accessibility Shortcut so a triple-click of the side button (or the Home button on older models) turns it on and off. With VoiceOver on, touching the screen reads what is under your finger without pressing it; this is called explore by touch.\n\nSwipe right with one finger to move to the next item and left for the previous one. Double-tap anywhere to activate the selected item. Swipe down with two fingers to read from the selected item on, swipe up with two fingers to read from the top, and tap with two fingers to pause or resume speech. Scroll a page with a three-finger swipe. The rotor works by turning two fingers on the screen like a dial; then swipe up or down to move by the chosen unit, such as headings, words, or characters. A two-finger double-tap, the Magic Tap, answers calls and plays or pauses music. A three-finger triple-tap turns on Screen Curtain, which blanks the screen for privacy.",
+        takeaways: [
+          "Turn VoiceOver on in Settings, with Siri, or with a triple-click Accessibility Shortcut.",
+          "Swipe right or left to move, double-tap to activate, two-finger swipe down to read on.",
+          "Turn two fingers like a dial for the rotor; three-finger triple-tap toggles Screen Curtain."
+        ],
+        commands: [
+          { label: "Read everything from the current spot", windows: "NVDA+Down Arrow (NVDA)", linux: "Orca Say All", sona: "Linda Say All", mac: "VO+A (Mac) / two-finger swipe down (iPhone)" },
+          { label: "Pause speech", windows: "Shift (NVDA)", linux: "Ctrl (Orca)", sona: "Shift (Linda)", mac: "Control (Mac) / two-finger tap (iPhone)" }
+        ]
+      },
+      {
+        id: "sr-apple-3",
+        title: "Braille, Typing, and Settings on Apple Devices",
+        duration: "6 min",
+        body: "VoiceOver supports many refreshable braille displays over Bluetooth on the iPhone and iPad and over USB or Bluetooth on the Mac; pair them in VoiceOver's Braille settings. Braille Screen Input lets you type braille on the touch screen itself by holding the phone with the screen facing away and tapping with six fingers. It is chosen from the rotor.\n\nTyping on the iPhone works in different typing modes. Standard typing means you find a letter, then double-tap. Touch typing means you slide your finger to the letter and lift to type it, which is faster. Dictation works in any text field: double-tap with two fingers, speak, and double-tap with two fingers again. In VoiceOver settings, the Verbosity section controls how much is said, Speech sets voices and rate, and Activities can change settings for certain apps. Learning both the Mac keys and the iPhone gestures makes it easy to move between Apple devices, and many ideas, like the rotor and reading by heading, match other screen readers.",
+        takeaways: [
+          "Pair braille displays in VoiceOver's Braille settings; Braille Screen Input types braille on the glass.",
+          "Touch typing (slide and lift) is faster than standard typing (find, then double-tap).",
+          "Verbosity, Speech, and Activities settings tailor VoiceOver to you."
+        ],
+        commands: [
+          { label: "Open screen reader settings", windows: "NVDA+N, Preferences", linux: "Orca+Space", sona: "Linda settings", mac: "VO+F8 (Mac) / Settings, Accessibility, VoiceOver (iPhone)" },
+          { label: "Dictate text", windows: "Win+H (voice typing)", linux: "(depends on the app)", sona: "Voice Notes app or a dictation tool", mac: "Press the Microphone key or Control twice (Mac) / two-finger double-tap (iPhone)" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "sra-q1", q: "On the Mac, how do you go inside a group such as a web area with VoiceOver?", choices: ["VO+Shift+Down Arrow", "Command+Q", "VO+F8", "Escape"], answer: 0, explain: "VO+Shift+Down Arrow starts interacting; VO+Shift+Up Arrow stops." },
+      { id: "sra-q2", q: "With VoiceOver on an iPhone, how do you activate the selected item?", choices: ["Single tap", "Double-tap anywhere", "Shake the phone", "Press the volume key"], answer: 1, explain: "Double-tap activates the item VoiceOver last spoke." },
+      { id: "sra-q3", q: "Which iPhone gesture reads from the top of the screen?", choices: ["Two-finger swipe up", "One-finger swipe left", "Three-finger tap", "Pinch"], answer: 0, explain: "Two-finger swipe up reads from the top; two-finger swipe down reads from the current item." },
+      { id: "sra-q4", q: "How do you use the rotor on an iPhone?", choices: ["Shake the phone", "Turn two fingers on the screen like a dial", "Press the side button twice", "Swipe with four fingers"], answer: 1, explain: "Rotating two fingers chooses a rotor setting; swiping up or down then uses it." },
+      { id: "sra-q5", q: "What does Screen Curtain do?", choices: ["Makes text bigger", "Blanks the screen for privacy while VoiceOver keeps working", "Turns off sound", "Locks the phone"], answer: 1, explain: "Screen Curtain (three-finger triple-tap) hides the screen from onlookers." },
+      { id: "sra-q6", q: "What is touch typing on an iPhone with VoiceOver?", choices: ["Typing with a keyboard case only", "Sliding to a letter and lifting your finger to type it", "Typing by shaking", "Only typing numbers"], answer: 1, explain: "In touch typing mode, lifting your finger types the letter, which is faster than double-tapping." }
+    ]
+  },
+  {
+    id: "sr-linux-android",
+    number: 24,
+    level: "screen-readers",
+    platform: "Linux / Sona",
+    title: "Screen Reader Course 4: Orca, Linda, TalkBack, and ChromeVox",
+    summary: "Screen readers on Linux and Sona, Android phones, and Chromebooks, plus how to choose the right one for each device.",
+    lectures: [
+      {
+        id: "sr-linux-android-1",
+        title: "Orca and Linda on Linux and Sona",
+        duration: "7 min",
+        body: "Orca is the main graphical screen reader on Linux desktops such as GNOME and MATE. Super+Alt+S toggles it on GNOME. The Orca key is Insert (or Number Pad Insert) on the desktop layout and Caps Lock on the laptop layout. Orca+Space opens preferences, Orca+H starts learn mode, where keys are explained instead of run, and in Firefox and other browsers it uses structural navigation keys like H for headings and K for links. Orca talks through Speech Dispatcher and can use braille displays through BRLTTY.\n\nSona OS includes Linda, a screen reader that starts by itself when you log in and uses NVDA-style keys, so people moving from Windows feel at home. The sona-reader command tells you whether it is running, and Linda's log is in ~/.local/state/linda. On the text console, Speakup reads the screen and BRLTTY drives braille. Because all of these share Speech Dispatcher, spd-say \"hello\" is the fastest test of whether speech itself works.",
+        takeaways: [
+          "Orca: Super+Alt+S on GNOME, Orca key Insert or Caps Lock, Orca+Space preferences, Orca+H learn mode.",
+          "Linda starts at login on Sona with NVDA-style keys; sona-reader checks it.",
+          "Speakup and BRLTTY cover the text console; spd-say tests speech."
+        ],
+        commands: [
+          { label: "Check that the screen reader is running", windows: "Listen for speech, or check Task Manager for nvda.exe", linux: "pgrep -a orca", sona: "sona-reader", mac: "VoiceOver Utility (VO+F8)" },
+          { label: "Learn what keys do", windows: "NVDA+1", linux: "Orca+H", sona: "NVDA-style input help in Linda", mac: "VO+K" }
+        ]
+      },
+      {
+        id: "sr-linux-android-2",
+        title: "TalkBack on Android",
+        duration: "7 min",
+        body: "TalkBack is Google's screen reader for Android phones and tablets. Turn it on in Settings, Accessibility, TalkBack, or set the volume key shortcut: hold both volume keys for about three seconds to turn it on or off. As with VoiceOver, touching the screen reads what is under your finger.\n\nSwipe right to move to the next item, left for the previous one, and double-tap to activate. Swipe with two fingers to scroll lists. Tap with two fingers to pause or resume speech. TalkBack has reading controls for moving by characters, words, lines, headings, links, and controls, and on newer versions a three-finger tap opens the TalkBack menu with more options, such as copying the last thing spoken. Braille keyboard lets you type braille on the screen, and TalkBack now supports many braille displays. In TalkBack settings you can change the voice through the Text-to-speech output, adjust verbosity, and practice in the built-in tutorial.",
+        takeaways: [
+          "Hold both volume keys about three seconds for the TalkBack shortcut, once it is set up.",
+          "Swipe right or left to move, double-tap to activate, two-finger tap to pause speech.",
+          "The TalkBack menu (three-finger tap on newer versions) and reading controls give more options."
+        ],
+        commands: [
+          { label: "Turn the phone screen reader on or off", windows: "(phone) hold both volume keys about 3 seconds for TalkBack", linux: "(phone) hold both volume keys about 3 seconds for TalkBack", sona: "(phone) hold both volume keys about 3 seconds for TalkBack", mac: "(iPhone) triple-click the side button for VoiceOver" },
+          { label: "Move to the next item on a phone", windows: "(phone) swipe right", linux: "(phone) swipe right", sona: "(phone) swipe right", mac: "(iPhone) swipe right" }
+        ]
+      },
+      {
+        id: "sr-linux-android-3",
+        title: "ChromeVox and Choosing the Right Screen Reader",
+        duration: "6 min",
+        body: "ChromeVox is the screen reader built into Chromebooks. Control+Alt+Z turns it on and off, and it uses the Search key (where Caps Lock is on other keyboards) as its modifier. It has a tutorial that starts the first time you turn it on, and it reads web pages with quick keys much like other screen readers.\n\nWhich screen reader is best? The one that fits your device and your work. On Windows, NVDA is free and powerful, JAWS is common in workplaces, and Narrator is always there. On the Mac, iPhone, and iPad, VoiceOver is built in and the only full choice. On Android it is TalkBack, on Chromebooks ChromeVox, on Linux Orca, and on Sona Linda. Many people use two or three in a day. The good news is that the big ideas are the same everywhere: a modifier key, moving item by item, activating, reading by heading, a list of elements, a way to stop speech, and a help mode. Learn those ideas once, and each new screen reader is mostly a new set of keys.",
+        takeaways: [
+          "ChromeVox: Control+Alt+Z on Chromebooks, with the Search key as its modifier.",
+          "Choose by device: NVDA, JAWS, or Narrator on Windows; VoiceOver on Apple; TalkBack; ChromeVox; Orca; Linda.",
+          "The same ideas work everywhere: modifier key, item by item, headings, element lists, stop speech, help."
+        ],
+        commands: [
+          { label: "Turn the screen reader on or off", windows: "Ctrl+Win+Enter (Narrator) / Ctrl+Alt+N (start NVDA)", linux: "Super+Alt+S (Orca) / Ctrl+Alt+Z (ChromeVox on a Chromebook)", sona: "Linda starts at login (check with sona-reader)", mac: "Command+F5" },
+          { label: "Stop speech", windows: "Ctrl", linux: "Ctrl", sona: "Ctrl", mac: "Control" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "srl-q1", q: "Which screen reader is built into Sona OS and starts at login?", choices: ["JAWS", "Linda", "Narrator", "ChromeVox"], answer: 1, explain: "Linda starts at login on Sona and uses NVDA-style keys." },
+      { id: "srl-q2", q: "Which Orca command starts learn mode?", choices: ["Orca+H", "Orca+Q", "Ctrl+Z", "F1"], answer: 0, explain: "Orca+H starts learn mode, where keys are explained rather than run." },
+      { id: "srl-q3", q: "How do you turn TalkBack on or off with the shortcut, once it is set up?", choices: ["Shake the phone", "Hold both volume keys for about three seconds", "Press power five times", "Swipe up with four fingers"], answer: 1, explain: "The volume key shortcut toggles TalkBack." },
+      { id: "srl-q4", q: "With TalkBack, how do you pause or resume speech?", choices: ["Tap with two fingers", "Press Home", "Turn the phone over", "Say pause"], answer: 0, explain: "A two-finger tap pauses or resumes speech in TalkBack." },
+      { id: "srl-q5", q: "Which shortcut turns ChromeVox on and off on a Chromebook?", choices: ["Ctrl+Alt+Z", "Command+F5", "Ctrl+Win+Enter", "Alt+F4"], answer: 0, explain: "Control+Alt+Z toggles ChromeVox." },
+      { id: "srl-q6", q: "Which idea is shared by nearly every screen reader?", choices: ["They all use the same keys", "Moving item by item, reading by heading, and a key to stop speech", "They only work on phones", "They all cost money"], answer: 1, explain: "Keys differ, but the core ideas are the same everywhere." }
+    ]
+  },
+  {
+    id: "typing-home-row",
+    number: 25,
+    level: "typing",
+    platform: "Cross-Platform",
+    title: "Typing Course 1: The Home Row and Touch Typing",
+    summary: "Find the home row by touch, learn which finger presses each key, and build speed with good habits.",
+    lectures: [
+      {
+        id: "typing-home-row-1",
+        title: "Finding the Home Row by Touch",
+        duration: "6 min",
+        body: "Touch typing means typing without looking at the keys, which is how blind typists and fast sighted typists both work. Everything starts from the home row, the middle row of letters. Feel for the F and J keys: each has a small raised bump. Rest your left pointer finger on F and your right pointer finger on J. Your other fingers fall into place: left hand on A, S, D, and F; right hand on J, K, L, and semicolon. Your thumbs rest on the Space Bar.\n\nAfter every key you press, your fingers come back to the home row, like returning home. This is what lets you find any key without searching. If you ever feel lost, find the bumps on F and J again and start over. On the number pad, the 5 key has the same kind of bump. Sit up straight, keep your wrists level and relaxed, and press keys lightly. Use the Keyboard page in this app: the Key Explorer says the name of any key you press, and the Guided Tour starts with F and J.",
+        takeaways: [
+          "Find the bumps on F and J; rest your pointer fingers there and the other fingers beside them.",
+          "Home row: A S D F for the left hand, J K L semicolon for the right; thumbs on Space.",
+          "Return to the home row after every key; the 5 on the number pad also has a bump."
+        ],
+        commands: [
+          { label: "Hear the name of any key you press", windows: "NVDA+1 (input help) then press keys", linux: "Orca+H (learn mode) then press keys", sona: "Sona Computer Academy, Keyboard page, Key Explorer", mac: "VO+K (keyboard help) then press keys" },
+          { label: "Undo a typing mistake", windows: "Ctrl+Z", linux: "Ctrl+Z", sona: "Ctrl+Z", mac: "Command+Z" }
+        ]
+      },
+      {
+        id: "typing-home-row-2",
+        title: "Which Finger Presses Which Key",
+        duration: "7 min",
+        body: "Each finger looks after its own column of keys, reaching up or down from the home row. Your left little finger covers Q, A, and Z, plus the 1 key, Tab, Caps Lock, and Left Shift. Your left ring finger covers W, S, X, and 2. Your left middle finger covers E, D, C, and 3. Your left pointer finger does extra work: R, F, V, T, G, B, 4, and 5.\n\nOn the right, your pointer finger covers Y, H, N, U, J, M, 6, and 7. Your right middle finger covers I, K, comma, and 8. Your right ring finger covers O, L, period, and 9. Your right little finger covers P, semicolon, slash, 0, and the keys at the far right: the brackets, apostrophe, Enter, Backspace, and Right Shift. Your thumbs press the Space Bar. For capitals, hold the Shift key on the opposite side from the letter: Right Shift for a capital A, Left Shift for a capital J. It feels slow at first, but using the right finger every time is what builds real speed.",
+        takeaways: [
+          "Each finger covers one column, reaching up and down from the home row.",
+          "Pointer fingers cover two columns each; little fingers cover the outer keys like Tab, Shift, and Enter.",
+          "Use the Shift key on the opposite hand from the letter you are typing."
+        ],
+        commands: [
+          { label: "Type a capital letter", windows: "Shift+letter", linux: "Shift+letter", sona: "Shift+letter", mac: "Shift+letter" },
+          { label: "Erase the last word", windows: "Ctrl+Backspace", linux: "Ctrl+Backspace", sona: "Ctrl+Backspace", mac: "Option+Delete" }
+        ]
+      },
+      {
+        id: "typing-home-row-3",
+        title: "Building Speed and Accuracy",
+        duration: "6 min",
+        body: "Accuracy comes first, speed comes later. Typing speed is measured in words per minute, where every five characters, including spaces, count as one word. A beginner might type 10 to 20 words per minute, an everyday typist 35 to 45, and a fast typist over 60. Accuracy is the percent of characters typed correctly. Aim for at least 95 percent before trying to go faster, because fixing mistakes costs more time than typing slowly.\n\nPractice a little every day: ten minutes daily beats an hour once a week. Start with home row drills, then add the top row, the bottom row, numbers, capitals, and punctuation. Say the letters quietly in your head as you type them. Turn on character echo or word echo in your screen reader while you learn, so you hear each key, then switch to word echo or none as you improve. The Typing Practice on the Keyboard page times you, tells you your words per minute and accuracy, and tells you exactly where your first mistake was.",
+        takeaways: [
+          "Words per minute counts every five characters as one word; accuracy is the percent typed correctly.",
+          "Reach 95 percent accuracy before pushing for speed; practice ten minutes a day.",
+          "Use character echo while learning, then move to word echo."
+        ],
+        commands: [
+          { label: "Change typing echo in the screen reader", windows: "NVDA+2 (character echo) / NVDA+3 (word echo)", linux: "Orca+Space, Echo tab", sona: "Linda: NVDA+2 and NVDA+3 style echo keys", mac: "VO+F8, Verbosity, Typing feedback" },
+          { label: "Select a whole word", windows: "Ctrl+Shift+Right Arrow", linux: "Ctrl+Shift+Right Arrow", sona: "Ctrl+Shift+Right Arrow", mac: "Option+Shift+Right Arrow" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "tyh-q1", q: "Which two keys have small bumps to help you find the home row?", choices: ["A and L", "F and J", "Q and P", "Z and M"], answer: 1, explain: "F and J have raised bumps for your pointer fingers." },
+      { id: "tyh-q2", q: "Which keys does the left hand rest on in the home row?", choices: ["Q W E R", "A S D F", "Z X C V", "1 2 3 4"], answer: 1, explain: "Left hand: A S D F. Right hand: J K L semicolon." },
+      { id: "tyh-q3", q: "Which finger types the letter Q?", choices: ["Left little finger", "Right pointer finger", "Left thumb", "Right ring finger"], answer: 0, explain: "The left little finger covers Q, A, and Z." },
+      { id: "tyh-q4", q: "To type a capital A, which Shift key should you use?", choices: ["Left Shift", "Right Shift", "Either Shift with the same finger", "Caps Lock always"], answer: 1, explain: "Use the Shift on the opposite hand; A is typed with the left hand, so use Right Shift." },
+      { id: "tyh-q5", q: "How is a word counted when measuring words per minute?", choices: ["Every real word", "Every five characters, including spaces", "Every sentence", "Every key with a letter"], answer: 1, explain: "Typing tests count five characters as one word." },
+      { id: "tyh-q6", q: "What should you aim for before pushing for more speed?", choices: ["50 percent accuracy", "At least 95 percent accuracy", "Typing with one finger", "Looking at the keys"], answer: 1, explain: "High accuracy first; mistakes cost more time than slow typing." }
+    ]
+  },
+  {
+    id: "typing-letters-numbers",
+    number: 26,
+    level: "typing",
+    platform: "Cross-Platform",
+    title: "Typing Course 2: Letters, Numbers, Symbols, and the Big Keys",
+    summary: "The letter rows, the number row and its symbols, punctuation, and the big keys you press most: Space, Enter, Backspace, Tab, Shift, and Caps Lock.",
+    lectures: [
+      {
+        id: "typing-letters-numbers-1",
+        title: "The Letter Rows and the Number Row",
+        duration: "7 min",
+        body: "Above the home row is the top letter row, Q W E R T Y U I O P, which gives the common QWERTY layout its name. Below the home row is the bottom letter row, Z X C V B N M, followed by comma, period, and slash. Above the letters is the number row: the grave accent key, then 1 through 0, then Minus and Equals. Reach up or down from the home row with the finger for each column, then come back.\n\nEvery number key types a symbol when you hold Shift. Shift+1 is an exclamation mark, Shift+2 is the at sign used in email addresses, Shift+3 is the number sign or hash, Shift+4 is the dollar sign, Shift+5 is the percent sign, Shift+6 is the caret, Shift+7 is the ampersand, Shift+8 is the asterisk, and Shift+9 and Shift+0 are the parentheses. On a full-size keyboard, the number pad on the right types numbers like a calculator when Num Lock is on. Letters are also the most important shortcut keys: Control+C copies, Control+V pastes, Control+X cuts, and Control+Z undoes, all on the bottom left where your left hand can reach them with Control.",
+        takeaways: [
+          "Top row QWERTYUIOP, home row ASDFGHJKL, bottom row ZXCVBNM, number row above.",
+          "Shift with a number key types a symbol: Shift+2 is @, Shift+4 is $, Shift+9 and Shift+0 are parentheses.",
+          "Copy, cut, paste, and undo (C, X, V, Z) sit together under the left hand."
+        ],
+        commands: [
+          { label: "Copy, cut, and paste", windows: "Ctrl+C, Ctrl+X, Ctrl+V", linux: "Ctrl+C, Ctrl+X, Ctrl+V (Ctrl+Shift+C and V in a terminal)", sona: "Ctrl+C, Ctrl+X, Ctrl+V (Ctrl+Shift+C and V in a terminal)", mac: "Command+C, Command+X, Command+V" },
+          { label: "Select everything", windows: "Ctrl+A", linux: "Ctrl+A", sona: "Ctrl+A", mac: "Command+A" }
+        ]
+      },
+      {
+        id: "typing-letters-numbers-2",
+        title: "Punctuation and Symbols",
+        duration: "6 min",
+        body: "Punctuation keys sit at the right side of the letters, mostly under your right little finger. Semicolon is right of L; with Shift it becomes a colon. Next to it is the apostrophe; with Shift it becomes a double quote. Comma and period are right of M; with Shift they become less-than and greater-than signs. Slash is next; with Shift it becomes a question mark. Above Enter are the square brackets and the backslash; with Shift they become curly braces and the vertical bar, or pipe.\n\nThe Minus key types a hyphen, or an underscore with Shift. Equals types an equals sign, or a plus with Shift. The grave accent key, top left, types a backtick, or a tilde with Shift. These symbols matter more than they seem. Email addresses need @ and periods. Web addresses need slashes, periods, and sometimes hyphens. File names use underscores and periods. On Linux, Sona, and the Mac, the tilde means your home folder and the pipe joins commands together. Screen readers can be set to read some, most, or all punctuation; choose all punctuation while you are checking an email address or password.",
+        takeaways: [
+          "Most punctuation is under the right little finger; Shift gives the second symbol on each key.",
+          "Email and web addresses depend on @, periods, slashes, hyphens, and underscores.",
+          "Set your screen reader to read all punctuation when checking addresses and passwords."
+        ],
+        commands: [
+          { label: "Read all punctuation", windows: "NVDA+P cycles symbol level (NVDA)", linux: "Orca+Space, Speech, Punctuation level", sona: "Linda: NVDA+P style symbol level", mac: "VO+F8, Verbosity, Punctuation" },
+          { label: "Type the at sign for email", windows: "Shift+2", linux: "Shift+2", sona: "Shift+2", mac: "Shift+2" }
+        ]
+      },
+      {
+        id: "typing-letters-numbers-3",
+        title: "Space, Enter, Backspace, Tab, Shift, and Caps Lock",
+        duration: "7 min",
+        body: "The biggest keys are the ones you press most. The Space Bar, under your thumbs, types spaces and presses buttons and check boxes. Enter, at the right end of the home row, starts a new line, sends messages, and activates the button or link you are on; Mac keyboards call it Return. Backspace, above Enter, erases the character before the cursor; Mac keyboards label it Delete. Control+Backspace erases a whole word.\n\nTab, at the left of the top letter row, moves to the next control in any window; Shift+Tab moves back. It is the main way to get around without a mouse, and Alt+Tab switches between apps. The two Shift keys type capitals and symbols, and with the arrow keys they select text. Caps Lock, left of A, turns capitals on until you press it again. Leaving it on by accident breaks passwords, so listen for your screen reader saying Caps Lock on or off. If your screen reader uses the laptop layout, Caps Lock is the screen reader key, and you press it twice quickly to turn capitals on or off.",
+        takeaways: [
+          "Space presses buttons; Enter activates and sends; Backspace erases left, Control+Backspace a word.",
+          "Tab and Shift+Tab move between controls; Alt+Tab switches apps.",
+          "Caps Lock stays on until pressed again; with laptop screen reader layouts, press it twice."
+        ],
+        commands: [
+          { label: "Move to the next and previous control", windows: "Tab / Shift+Tab", linux: "Tab / Shift+Tab", sona: "Tab / Shift+Tab", mac: "Tab / Shift+Tab (turn on keyboard navigation)" },
+          { label: "Switch between open apps", windows: "Alt+Tab", linux: "Alt+Tab", sona: "Alt+Tab", mac: "Command+Tab" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "tyl-q1", q: "What does Shift+2 type on a US keyboard?", choices: ["The at sign (@)", "The dollar sign ($)", "A quote", "The number 22"], answer: 0, explain: "Shift+2 types @, used in every email address." },
+      { id: "tyl-q2", q: "Which key, with Shift, types a question mark?", choices: ["Slash", "Period", "Semicolon", "Minus"], answer: 0, explain: "Shift+Slash types ?." },
+      { id: "tyl-q3", q: "What does the tilde (~) mean in Linux, Sona, and Mac terminals?", choices: ["Delete everything", "Your home folder", "The printer", "A comment"], answer: 1, explain: "~ is short for your home folder." },
+      { id: "tyl-q4", q: "Which key combination erases a whole word on Windows and Linux?", choices: ["Ctrl+Backspace", "Alt+F4", "Shift+Tab", "Ctrl+P"], answer: 0, explain: "Control+Backspace erases the word before the cursor (Option+Delete on a Mac)." },
+      { id: "tyl-q5", q: "What does Shift+Tab do?", choices: ["Types a capital tab", "Moves to the previous control", "Closes the app", "Turns on Caps Lock"], answer: 1, explain: "Shift+Tab moves backward through controls." },
+      { id: "tyl-q6", q: "With a screen reader's laptop layout, how do you turn capitals on with Caps Lock?", choices: ["Press it once", "Press it twice quickly", "Hold it for ten seconds", "It cannot be done"], answer: 1, explain: "Caps Lock is the screen reader key, so a quick double press toggles capitals." }
+    ]
+  },
+  {
+    id: "typing-navigation",
+    number: 27,
+    level: "typing",
+    platform: "Cross-Platform",
+    title: "Typing Course 3: Arrows, Editing Keys, Escape, and Function Keys",
+    summary: "Move through text with the arrows, Home, End, Page Up, and Page Down; use Insert and Delete; and learn Escape, the function keys, and the number pad.",
+    lectures: [
+      {
+        id: "typing-navigation-1",
+        title: "Arrow Keys, Home, End, Page Up, and Page Down",
+        duration: "7 min",
+        body: "The four arrow keys sit in an upside-down T at the bottom right of the keyboard. Up and Down move by line or by item in a list; Left and Right move by character. Hold Control to move by word with Left and Right, or by paragraph with Up and Down in many editors. Hold Shift to select as you move: Shift+Right Arrow selects one character, Control+Shift+Right Arrow selects a word. On a Mac, Option moves by word and Command moves to the start or end of a line.\n\nAbove the arrows, full-size keyboards have a block of six keys. Home moves to the start of the line and End to the end; Control+Home and Control+End go to the top and bottom of the whole document. Page Up and Page Down move a screen at a time. Many laptops leave these out: hold Fn with the arrow keys instead, so Fn+Left Arrow is Home and Fn+Up Arrow is Page Up. Screen readers read the new line, word, or character each time you move, which makes the arrows your main reading tool.",
+        takeaways: [
+          "Arrows move by line and character; Control moves by word; Shift selects as you move.",
+          "Home and End go to the start and end of a line; with Control, of the whole document.",
+          "On laptops, Fn with the arrows gives Home, End, Page Up, and Page Down."
+        ],
+        commands: [
+          { label: "Go to the top of a document", windows: "Ctrl+Home", linux: "Ctrl+Home", sona: "Ctrl+Home", mac: "Command+Up Arrow" },
+          { label: "Move by word", windows: "Ctrl+Left / Ctrl+Right Arrow", linux: "Ctrl+Left / Ctrl+Right Arrow", sona: "Ctrl+Left / Ctrl+Right Arrow", mac: "Option+Left / Option+Right Arrow" }
+        ]
+      },
+      {
+        id: "typing-navigation-2",
+        title: "Insert, Delete, and Escape",
+        duration: "6 min",
+        body: "Delete erases the character after the cursor, the opposite of Backspace. In file managers, Delete moves the selected files to the trash, and Shift+Delete removes them right away on Windows and many Linux file managers, so use it with care. On a Mac, Delete is the Backspace key; Fn+Delete erases forward.\n\nInsert is above Delete. In some editors it switches between inserting text and typing over it. For screen reader users it is far more important: NVDA, JAWS, Linda, Orca, and Narrator all use Insert as the screen reader key on the desktop layout, so Insert plus another key runs a screen reader command. Because the screen reader keeps it, you need pass-through (NVDA+F2 in NVDA, Insert+3 in JAWS) to send Insert to an app.\n\nEscape, at the top left, is the cancel key. It closes menus, dialogs, and pop-ups without changing anything, so when something unexpected happens, Escape is the safe first step. In NVDA and Linda it also leaves focus mode on web pages, and in this app it stops speech.",
+        takeaways: [
+          "Delete erases forward; Shift+Delete can skip the trash, so be careful.",
+          "Insert is the screen reader key for NVDA, JAWS, Linda, Orca, and Narrator on the desktop layout.",
+          "Escape cancels menus and dialogs safely without changes."
+        ],
+        commands: [
+          { label: "Cancel a menu or dialog", windows: "Escape", linux: "Escape", sona: "Escape", mac: "Escape (or Command+Period)" },
+          { label: "Erase the character after the cursor", windows: "Delete", linux: "Delete", sona: "Delete", mac: "Fn+Delete" }
+        ]
+      },
+      {
+        id: "typing-navigation-3",
+        title: "Function Keys and the Number Pad",
+        duration: "7 min",
+        body: "The function keys F1 to F12 run along the very top. Their jobs can change from app to app, but some are almost universal: F1 opens help, F2 renames a file, F5 reloads a web page, F6 moves between parts of a window such as the address bar and the page, F10 moves to the menu bar, and F11 switches full screen. Alt+F4 closes the current window. Shift+F10 opens the right-click menu, the same as the Menu key. On many laptops the top row controls volume and brightness first, and you hold Fn to get F1 to F12; some let you swap this in the firmware settings.\n\nThe number pad on the right of full-size keyboards is laid out like a calculator, with a bump on 5. With Num Lock on it types numbers; with Num Lock off its keys act as arrows, Home, End, Page Up, and Page Down. NVDA's and Orca's desktop layouts use the number pad with Num Lock off as review keys for reading the screen without moving the focus, and Number Pad Plus reads everything in Orca.",
+        takeaways: [
+          "F1 help, F2 rename, F5 reload, F6 next pane, F10 menu bar, F11 full screen; Alt+F4 closes.",
+          "On laptops, hold Fn to use F1 to F12 when the top row controls media first.",
+          "The number pad types numbers with Num Lock on and acts as screen reader review keys with it off."
+        ],
+        commands: [
+          { label: "Rename the selected file", windows: "F2", linux: "F2", sona: "F2", mac: "Return (in Finder)" },
+          { label: "Close the current window", windows: "Alt+F4", linux: "Alt+F4", sona: "Alt+F4", mac: "Command+W (Command+Q quits the app)" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "tyn-q1", q: "Which keys select one word at a time to the right on Windows and Linux?", choices: ["Ctrl+Shift+Right Arrow", "Alt+Right Arrow", "Shift+Home", "Tab"], answer: 0, explain: "Control moves by word and Shift selects while moving." },
+      { id: "tyn-q2", q: "On a laptop without a Home key, how do you usually get Home?", choices: ["Fn+Left Arrow", "Ctrl+H", "Alt+F4", "Shift+Space"], answer: 0, explain: "Fn with Left Arrow acts as Home on most laptops." },
+      { id: "tyn-q3", q: "Why does the Insert key matter so much to screen reader users?", choices: ["It types faster", "It is the screen reader key for NVDA, JAWS, Linda, Orca, and Narrator on the desktop layout", "It turns off the computer", "It opens email"], answer: 1, explain: "Insert plus another key runs screen reader commands." },
+      { id: "tyn-q4", q: "Something unexpected pops up. What is the safest first key to press?", choices: ["Delete", "Escape", "Enter", "Shift+Delete"], answer: 1, explain: "Escape cancels without making changes." },
+      { id: "tyn-q5", q: "Which function key reloads a web page?", choices: ["F1", "F2", "F5", "F12"], answer: 2, explain: "F5 refreshes the page or folder." },
+      { id: "tyn-q6", q: "What happens to the number pad when Num Lock is off?", choices: ["It stops working forever", "Its keys act as arrows, Home, End, Page Up, and Page Down", "It types letters", "It turns into a mouse"], answer: 1, explain: "With Num Lock off, the number pad becomes navigation keys." }
+    ]
+  },
+  {
+    id: "typing-modifiers",
+    number: 28,
+    level: "typing",
+    platform: "Cross-Platform",
+    title: "Typing Course 4: Control, Alt, Windows, Command, and Shortcuts",
+    summary: "The modifier keys that turn single keys into shortcuts, the shortcuts worth learning first, and the differences between Windows, Linux, Sona, and the Mac.",
+    lectures: [
+      {
+        id: "typing-modifiers-1",
+        title: "The Modifier Keys",
+        duration: "7 min",
+        body: "Modifier keys change what other keys do. They do little on their own, but held down with another key they run shortcuts. Control, labeled Ctrl, sits in both bottom corners and runs most shortcuts on Windows, Linux, and Sona. Alt sits beside the Space Bar; it opens menus and, with letters, jumps to underlined menu items and buttons. The Windows key, called Super on Linux, sits between Control and Alt with a window logo; it opens the Start menu or the Sona Menu. Shift types capitals and also changes shortcuts, often doing the reverse, as with Shift+Tab.\n\nMac keyboards use Command, with a looped square symbol, beside the Space Bar for most shortcuts, Option where Alt would be, and Control at the far left, which VoiceOver uses with Option as its VO keys. Laptops also have an Fn key, which changes the top row and the arrow keys; it is handled inside the keyboard, so programs cannot see it on its own. The Menu key, between Right Alt and Right Control on many keyboards, opens the right-click menu, which is a big help when you do not use a mouse.",
+        takeaways: [
+          "Control runs most shortcuts on Windows, Linux, and Sona; Command does on the Mac.",
+          "Alt opens menus; the Windows or Super key opens the Start or Sona Menu.",
+          "Fn changes laptop keys inside the keyboard; the Menu key opens the right-click menu."
+        ],
+        commands: [
+          { label: "Open the right-click menu", windows: "Menu key or Shift+F10", linux: "Menu key or Shift+F10", sona: "Menu key or Shift+F10", mac: "VO+Shift+M (VoiceOver) or Control+click" },
+          { label: "Open the main menu to start an app", windows: "Windows key", linux: "Super key", sona: "Super key (Sona Menu)", mac: "Command+Space (Spotlight)" }
+        ]
+      },
+      {
+        id: "typing-modifiers-2",
+        title: "Shortcuts Worth Learning First",
+        duration: "7 min",
+        body: "A handful of shortcuts work in almost every app and save hours. Learn these first, saying Control (or Command on a Mac) plus the letter: Z to undo and Y to redo; C to copy, X to cut, and V to paste; A to select all; S to save; O to open; N for new; P to print; F to find; and W to close a tab or document. Many of the letters are easy to remember: S for save, P for print, F for find, O for open, N for new.\n\nIn web browsers, Control+L goes to the address bar, Control+T opens a new tab, Control+Tab moves to the next tab, Control+W closes a tab, and Alt+Left Arrow goes back. For windows, Alt+Tab switches apps, Alt+F4 closes the window, and Windows+D shows the desktop on Windows. In terminals on Linux and Sona, copy and paste need Shift too, Control+Shift+C and Control+Shift+V, because Control+C stops the running command. When you meet a new app, look in its Help menu or press F1, and try Control+Slash or Shift+Slash, which show a list of shortcuts in many apps.",
+        takeaways: [
+          "Undo Z, redo Y, copy C, cut X, paste V, select all A, save S, find F, print P, with Control or Command.",
+          "Browsers: Control+L address bar, Control+T new tab, Control+W close tab, Alt+Left Arrow back.",
+          "In Linux terminals, copy and paste are Control+Shift+C and Control+Shift+V."
+        ],
+        commands: [
+          { label: "Undo and redo", windows: "Ctrl+Z / Ctrl+Y", linux: "Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y", sona: "Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y", mac: "Command+Z / Command+Shift+Z" },
+          { label: "Go to the browser address bar", windows: "Ctrl+L (or Alt+D)", linux: "Ctrl+L", sona: "Ctrl+L", mac: "Command+L" }
+        ]
+      },
+      {
+        id: "typing-modifiers-3",
+        title: "Windows, Linux, Sona, and Mac Keys Side by Side",
+        duration: "6 min",
+        body: "Most of what you learn on one system carries over, but a few keys change names or jobs. Windows, Linux, and Sona use Control for shortcuts; the Mac uses Command, and Control on a Mac is mostly for VoiceOver and the terminal. The Windows key on Windows is the Super key on Linux and Sona; on a Mac, Command+Space opens Spotlight, which does the same job of finding and opening apps. Alt on a PC is Option on a Mac.\n\nEnter is called Return on a Mac, and Backspace is called Delete. Closing works differently too: Alt+F4 closes a window on Windows, Linux, and Sona, but on a Mac Command+W closes the window and Command+Q quits the app. Switching apps is Alt+Tab on a PC and Command+Tab on a Mac. Screen reader keys also differ: Insert or Caps Lock for NVDA, JAWS, Narrator, Orca, and Linda; Control+Option for VoiceOver; and Search for ChromeVox. If you switch between systems, the Translator tool and the Mac lines in the newer courses' command lists in this app show the matching keys.",
+        takeaways: [
+          "PC Control is Mac Command for shortcuts; PC Alt is Mac Option; Enter is Return.",
+          "Alt+F4 closes on PCs; Command+W closes and Command+Q quits on a Mac.",
+          "Screen reader keys: Insert or Caps Lock on PCs, Control+Option on the Mac, Search on Chromebooks."
+        ],
+        commands: [
+          { label: "Save your work", windows: "Ctrl+S", linux: "Ctrl+S", sona: "Ctrl+S", mac: "Command+S" },
+          { label: "Find text", windows: "Ctrl+F", linux: "Ctrl+F", sona: "Ctrl+F", mac: "Command+F" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "tym-q1", q: "Which key runs most shortcuts on a Mac?", choices: ["Control", "Command", "Fn", "Tab"], answer: 1, explain: "Command replaces Control for most Mac shortcuts." },
+      { id: "tym-q2", q: "Why can't apps detect the Fn key on its own?", choices: ["It is broken", "It is handled inside the keyboard itself", "It only works on Sundays", "It is the same as Shift"], answer: 1, explain: "Fn changes what other keys send, inside the keyboard." },
+      { id: "tym-q3", q: "What does Control+Z do in nearly every app?", choices: ["Zooms in", "Undoes the last change", "Closes the app", "Saves"], answer: 1, explain: "Control+Z (Command+Z on a Mac) undoes." },
+      { id: "tym-q4", q: "Which shortcut moves to the address bar in web browsers on Windows and Linux?", choices: ["Ctrl+L", "Ctrl+P", "Alt+F4", "Shift+Tab"], answer: 0, explain: "Control+L (Command+L on a Mac) focuses the address bar." },
+      { id: "tym-q5", q: "In a Linux terminal, why is copy Control+Shift+C instead of Control+C?", choices: ["Control+C stops the running command", "Control+C prints", "Terminals cannot copy", "It is faster"], answer: 0, explain: "Control+C sends an interrupt in a terminal, so copy uses Shift too." },
+      { id: "tym-q6", q: "On a Mac, what does Command+Q do?", choices: ["Closes one window", "Quits the whole app", "Opens Spotlight", "Types a capital Q"], answer: 1, explain: "Command+Q quits the app; Command+W only closes a window." }
+    ]
+  }
+);
+
+FLASHCARDS.push(
+  { id: "fc-45", deck: "Screen Reader Course", front: "Browse Mode vs Focus Mode", back: "Browse mode turns letters into quick keys (H headings, K links). Focus mode sends keys to the control for typing. NVDA and Linda switch with NVDA+Space." },
+  { id: "fc-46", deck: "Screen Reader Course", front: "Turn It On", back: "Narrator Ctrl+Win+Enter, NVDA Ctrl+Alt+N, VoiceOver Command+F5, Orca Super+Alt+S, ChromeVox Ctrl+Alt+Z, TalkBack both volume keys, Linda at login." },
+  { id: "fc-47", deck: "Screen Reader Course", front: "Keyboard Help Modes", back: "NVDA+1 (NVDA), Insert+1 (JAWS), Orca+H (Orca), VO+K (VoiceOver): press keys to hear what they do without running them." },
+  { id: "fc-48", deck: "Screen Reader Course", front: "iPhone VoiceOver Basics", back: "Swipe right or left to move, double-tap to activate, two-finger swipe down to read on, two-finger tap to pause, rotate two fingers for the rotor." },
+  { id: "fc-49", deck: "Typing Course", front: "Home Row", back: "Feel the bumps on F and J. Left hand on A S D F, right hand on J K L semicolon, thumbs on Space. Return home after every key." },
+  { id: "fc-50", deck: "Typing Course", front: "Shift Symbols on the Number Row", back: "Shift+1 !, Shift+2 @, Shift+3 #, Shift+4 $, Shift+5 %, Shift+6 ^, Shift+7 &, Shift+8 *, Shift+9 (, Shift+0 )." },
+  { id: "fc-51", deck: "Typing Course", front: "First Shortcuts", back: "With Control (Command on a Mac): Z undo, Y redo, C copy, X cut, V paste, A select all, S save, F find, P print, W close." },
+  { id: "fc-52", deck: "Typing Course", front: "Words Per Minute", back: "Every five characters, including spaces, count as one word. Aim for 95 percent accuracy first, then speed." }
+);
+
+// ---- History of Computers Course (added in 1.2.0) ----
+// 4 modules, 12 lectures, 24 quiz questions, and 4 flashcards.
+
+LEVELS.push(
+  { id: "history", name: "History of Computers Course: From the Abacus to AI", summary: "How computers came to be: counting machines, Babbage and Ada Lovelace, the first electronic computers, personal computers, Linux and the internet, smartphones, accessible technology, and AI." }
+);
+
+MODULES.push(
+  {
+    id: "history-early",
+    number: 29,
+    level: "history",
+    platform: "Cross-Platform",
+    title: "History 1: Before Electronic Computers",
+    summary: "Counting tools, the first mechanical calculators, Charles Babbage and Ada Lovelace, and punched cards from looms to the census.",
+    lectures: [
+      {
+        id: "history-early-1",
+        title: "Counting Tools and the First Calculating Machines",
+        duration: "6 min",
+        body: "People have always needed help with numbers. Thousands of years ago, traders counted with pebbles and tally marks, and the abacus, a frame of beads on rods, let skilled users add and subtract very quickly. It is still used and taught today, and a special abacus is used by many blind students to do math by touch.\n\nIn 1642, a 19-year-old French mathematician named Blaise Pascal built a machine with gears and dials to help his father, a tax official, add up columns of numbers. It became known as the Pascaline. In the 1670s, the German thinker Gottfried Wilhelm Leibniz designed the stepped reckoner, which could also multiply and divide. Leibniz also wrote about binary numbers, counting with only 0 and 1, which is exactly how every modern computer stores information. These machines could only do arithmetic, and a person had to turn the handles for every step, but they proved that machines could do mental work.",
+        takeaways: [
+          "The abacus is one of the oldest calculating tools and is still used, including by blind students.",
+          "Pascal built the Pascaline in 1642; Leibniz designed the stepped reckoner in the 1670s.",
+          "Leibniz wrote about binary (0 and 1), the number system all modern computers use."
+        ],
+        commands: [
+          { label: "Try it: do arithmetic like a calculating machine", windows: "PowerShell: 1642 + 382", linux: "echo $((1642 + 382))", sona: "echo $((1642 + 382))", mac: "echo $((1642 + 382))" },
+          { label: "Try it: see a number in binary", windows: "PowerShell: [Convert]::ToString(42, 2)", linux: "echo 'obase=2; 42' | bc", sona: "echo 'obase=2; 42' | bc", mac: "echo 'obase=2; 42' | bc" }
+        ]
+      },
+      {
+        id: "history-early-2",
+        title: "Charles Babbage and Ada Lovelace",
+        duration: "7 min",
+        body: "In the 1800s, the tables of numbers used by sailors, engineers, and bankers were worked out by hand and were full of mistakes. The English mathematician Charles Babbage began designing a Difference Engine in the 1820s to calculate and print these tables automatically. Then, in 1837, he described something far bigger: the Analytical Engine. It had a mill to do the math, a store to hold numbers, and it would read its instructions from punched cards. Those are the same ideas as a modern processor, memory, and program. It was never finished in his lifetime, but in 1991 the Science Museum in London built his Difference Engine No. 2 from his plans, and it worked.\n\nAda Lovelace, a mathematician and the daughter of the poet Lord Byron, studied the Analytical Engine. In her notes of 1843 she wrote a step-by-step method for the engine to calculate Bernoulli numbers, often called the first published computer program. She also saw that such a machine could work with music and symbols, not only numbers. The programming language Ada is named after her.",
+        takeaways: [
+          "Babbage designed the Difference Engine in the 1820s and described the Analytical Engine in 1837.",
+          "The Analytical Engine had the ideas of a processor, memory, and programs on punched cards.",
+          "Ada Lovelace's 1843 notes include what is often called the first published computer program."
+        ],
+        commands: [
+          { label: "Try it: hear the computer read a calculation aloud", windows: "PowerShell: Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak('Two plus two is four')", linux: "spd-say \"Two plus two is four\"", sona: "spd-say \"Two plus two is four\"", mac: "say \"Two plus two is four\"" }
+        ]
+      },
+      {
+        id: "history-early-3",
+        title: "Punched Cards: From Looms to the Census",
+        duration: "6 min",
+        body: "In 1804, Joseph Marie Jacquard in France built a weaving loom controlled by a chain of punched cards. Each card's pattern of holes decided which threads were lifted, so the loom could weave detailed pictures again and again. Changing the cards changed the pattern, which is the idea of a program that can be swapped. Babbage planned to use the same kind of cards for his Analytical Engine.\n\nIn the United States, counting the 1880 census by hand took years. For the 1890 census, Herman Hollerith built an electric tabulating machine. Each person's answers were punched as holes in a card, and when metal pins passed through a hole they completed an electric circuit and moved a counter. The count was done much faster. Hollerith's company later became part of a company renamed International Business Machines, or IBM, in 1924. Punched cards stayed in use for programs and data well into the 1970s, and the idea of storing information as holes or no holes, on or off, lives on in the 1s and 0s of every computer.",
+        takeaways: [
+          "Jacquard's 1804 loom used punched cards to control patterns, an early swappable program.",
+          "Hollerith's electric tabulating machine counted the 1890 US census much faster.",
+          "Hollerith's company became part of IBM, named in 1924; punched cards were used into the 1970s."
+        ],
+        commands: [
+          { label: "Try it: show today's date, as a census record would", windows: "Get-Date", linux: "date", sona: "date", mac: "date" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "hie-q1", q: "Who built the Pascaline calculating machine in 1642?", choices: ["Blaise Pascal", "Charles Babbage", "Alan Turing", "Bill Gates"], answer: 0, explain: "Blaise Pascal built it at 19 to help his father add up taxes." },
+      { id: "hie-q2", q: "Which number system did Leibniz write about that all modern computers use?", choices: ["Roman numerals", "Binary, with only 0 and 1", "Base 60", "Tally marks"], answer: 1, explain: "Computers store everything as binary 0s and 1s." },
+      { id: "hie-q3", q: "Which machine did Charles Babbage describe in 1837 with a mill, a store, and punched cards?", choices: ["The Pascaline", "The Analytical Engine", "ENIAC", "The Altair"], answer: 1, explain: "The Analytical Engine had the ideas of a processor, memory, and programs." },
+      { id: "hie-q4", q: "Why is Ada Lovelace famous in computing?", choices: ["She invented the mouse", "Her 1843 notes include what is often called the first published computer program", "She built the first smartphone", "She founded IBM"], answer: 1, explain: "Her method for calculating Bernoulli numbers is often called the first program." },
+      { id: "hie-q5", q: "What did Jacquard's 1804 loom use to control its patterns?", choices: ["Vacuum tubes", "Punched cards", "Transistors", "Magnetic tape"], answer: 1, explain: "Chains of punched cards chose which threads were lifted." },
+      { id: "hie-q6", q: "What did Herman Hollerith's machine help count in 1890?", choices: ["Votes in Europe", "The United States census", "Stars in the sky", "Money in banks"], answer: 1, explain: "His electric tabulating machine counted the 1890 US census." }
+    ]
+  },
+  {
+    id: "history-electronic",
+    number: 30,
+    level: "history",
+    platform: "Cross-Platform",
+    title: "History 2: The First Electronic Computers",
+    summary: "Alan Turing and wartime codebreaking, ENIAC and its programmers, the first stored program, and the transistors, chips, and programming languages that followed.",
+    lectures: [
+      {
+        id: "history-electronic-1",
+        title: "Alan Turing and the Wartime Machines",
+        duration: "7 min",
+        body: "In 1936, the English mathematician Alan Turing wrote a paper describing an imaginary machine that reads and writes symbols on a long tape, following simple rules. This Turing machine showed that one machine, given the right instructions, could carry out any calculation that can be written as steps. That is the idea behind every general-purpose computer.\n\nDuring World War II, Turing worked at Bletchley Park in England, where codebreakers read secret German messages. He helped design the bombe, an electromechanical machine that searched for the settings of the Enigma cipher machine. Also at Bletchley, engineer Tommy Flowers built Colossus, which was working by early 1944 to break another German cipher. Colossus used about two thousand vacuum tubes and is often called the first programmable electronic digital computer. Its existence was kept secret for decades. In Germany, Konrad Zuse finished the Z3 in 1941, a programmable computer built with electrical relays. The codebreaking work is believed to have shortened the war.",
+        takeaways: [
+          "Turing's 1936 paper described a machine that could do any calculation written as steps.",
+          "Colossus, built by Tommy Flowers, was working by early 1944 and was kept secret for decades.",
+          "Konrad Zuse's Z3 of 1941 was a programmable computer built with relays."
+        ],
+        commands: [
+          { label: "Try it: see the processor that does Turing's steps billions of times a second", windows: "Get-CimInstance Win32_Processor | Select-Object Name", linux: "lscpu | grep 'Model name'", sona: "lscpu | grep 'Model name'", mac: "sysctl -n machdep.cpu.brand_string" }
+        ]
+      },
+      {
+        id: "history-electronic-2",
+        title: "ENIAC, Its Programmers, and the Stored Program",
+        duration: "7 min",
+        body: "ENIAC, the Electronic Numerical Integrator and Computer, was built at the University of Pennsylvania by J. Presper Eckert and John Mauchly. It was finished in 1945 and shown to the public in February 1946. ENIAC filled a large room, weighed about 30 tons, and used around 17,000 vacuum tubes. It could do about 5,000 additions a second, far faster than any person.\n\nENIAC was programmed by six women: Kathleen McNulty, Jean Jennings, Betty Snyder, Marlyn Wescoff, Frances Bilas, and Ruth Lichterman. With no manuals or programming languages, they worked out how to program it by setting switches and plugging in cables, a job that could take days. Their work was overlooked for many years. Changing ENIAC's program meant rewiring it, so engineers proposed the stored-program idea, described in a 1945 report by John von Neumann: keep the program in memory alongside the data. On June 21, 1948, the Manchester Baby in England became the first computer to run a program stored in its memory, and EDSAC in Cambridge followed in 1949.",
+        takeaways: [
+          "ENIAC was finished in 1945, weighed about 30 tons, and used around 17,000 vacuum tubes.",
+          "Six women programmed ENIAC with switches and cables, without any manuals.",
+          "The Manchester Baby ran the first stored program on June 21, 1948."
+        ],
+        commands: [
+          { label: "Try it: see how much memory holds your programs now", windows: "systeminfo | findstr Memory", linux: "free -h", sona: "free -h", mac: "sysctl hw.memsize" }
+        ]
+      },
+      {
+        id: "history-electronic-3",
+        title: "Transistors, Chips, and Grace Hopper",
+        duration: "7 min",
+        body: "Vacuum tubes were large, hot, and burned out often. In 1947, John Bardeen, Walter Brattain, and William Shockley at Bell Labs invented the transistor, a small switch with no glowing parts; they shared the Nobel Prize in 1956. In 1958 Jack Kilby at Texas Instruments, and in 1959 Robert Noyce at Fairchild, made integrated circuits, many transistors on one small chip. In 1965 Gordon Moore noticed the number of transistors on a chip was doubling about every two years, a trend called Moore's law. Today a phone chip holds billions of them.\n\nComputers also needed easier ways to be told what to do. Grace Hopper, a mathematician and US Navy officer, worked on the Harvard Mark I and Mark II. In 1947 her team found a moth stuck in the Mark II and taped it in the logbook as the first actual case of a bug being found. In 1952 she created one of the first compilers, which turns words into machine instructions, and her ideas shaped COBOL in 1959. FORTRAN, from IBM in 1957, let scientists write formulas. UNIVAC I, sold from 1951, became famous for predicting the 1952 US election on television.",
+        takeaways: [
+          "The transistor was invented at Bell Labs in 1947; integrated circuits followed in 1958 and 1959.",
+          "Moore's law: transistors on a chip doubled about every two years.",
+          "Grace Hopper made one of the first compilers in 1952 and shaped COBOL; FORTRAN came in 1957."
+        ],
+        commands: [
+          { label: "Try it: see how many processor cores your chip has", windows: "Get-CimInstance Win32_Processor | Select-Object NumberOfCores", linux: "nproc", sona: "nproc", mac: "sysctl -n hw.ncpu" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "hel-q1", q: "What did Alan Turing's 1936 paper describe?", choices: ["The first website", "An imaginary machine that could do any calculation written as steps", "The first smartphone", "A new kind of loom"], answer: 1, explain: "The Turing machine is the idea behind every general-purpose computer." },
+      { id: "hel-q2", q: "Who built Colossus, the codebreaking computer at Bletchley Park?", choices: ["Tommy Flowers", "Steve Jobs", "Herman Hollerith", "Tim Berners-Lee"], answer: 0, explain: "Engineer Tommy Flowers built Colossus, working by early 1944." },
+      { id: "hel-q3", q: "About how many vacuum tubes did ENIAC use?", choices: ["About 17", "About 1,700", "About 17,000", "About 17 million"], answer: 2, explain: "ENIAC used around 17,000 vacuum tubes and weighed about 30 tons." },
+      { id: "hel-q4", q: "Who programmed ENIAC?", choices: ["Nobody; it programmed itself", "Six women who worked it out without manuals", "Robots", "Only its builders"], answer: 1, explain: "Kathleen McNulty, Jean Jennings, Betty Snyder, Marlyn Wescoff, Frances Bilas, and Ruth Lichterman." },
+      { id: "hel-q5", q: "What replaced hot, fragile vacuum tubes after 1947?", choices: ["Transistors", "Punched cards", "Gears", "Light bulbs"], answer: 0, explain: "The transistor, invented at Bell Labs in 1947, was small and reliable." },
+      { id: "hel-q6", q: "What did Grace Hopper's team tape into the Mark II logbook in 1947?", choices: ["A photo", "A moth, the first actual case of a bug being found", "A punched card", "A transistor"], answer: 1, explain: "The moth found in a relay became a famous story about computer bugs." }
+    ]
+  },
+  {
+    id: "history-personal",
+    number: 31,
+    level: "history",
+    platform: "Cross-Platform",
+    title: "History 3: Personal Computers, Linux, and the Internet",
+    summary: "The microprocessor and home computers, the mouse and windows, Unix, GNU, and Linux, and how the internet, email, and the web began.",
+    lectures: [
+      {
+        id: "history-personal-1",
+        title: "The Microprocessor and Home Computers",
+        duration: "7 min",
+        body: "In 1971, Intel released the 4004, the first commercial microprocessor: a whole computer processor on a single chip. Chips like it made small, affordable computers possible. In January 1975, the Altair 8800 kit appeared on the cover of Popular Electronics, and hobbyists rushed to build it. Bill Gates and Paul Allen wrote a version of the BASIC language for it and founded Microsoft that year.\n\nIn 1976, Steve Jobs and Steve Wozniak founded Apple, and their Apple II of 1977 became one of the first popular home computers, along with the Commodore PET and the TRS-80 the same year. In 1981, IBM released the IBM PC, which ran Microsoft's MS-DOS. Other companies made compatible PCs, which is why Windows computers today are still called PCs. Computers moved from labs and offices into homes and schools, where families used them for writing, games, and learning to program.",
+        takeaways: [
+          "The Intel 4004 of 1971 was the first commercial microprocessor.",
+          "The Altair 8800 (1975) started the hobby boom; Microsoft (1975) and Apple (1976) were founded.",
+          "The Apple II (1977) and IBM PC (1981) brought computers into homes and offices."
+        ],
+        commands: [
+          { label: "Try it: see your operating system's name and version", windows: "winver (or systeminfo)", linux: "cat /etc/os-release", sona: "cat /etc/os-release", mac: "sw_vers" }
+        ]
+      },
+      {
+        id: "history-personal-2",
+        title: "Windows and Mice, Unix, GNU, and Linux",
+        duration: "7 min",
+        body: "In 1968, Douglas Engelbart gave a famous demonstration of the computer mouse, linked documents, and video calls. At Xerox PARC, the Alto of 1973 showed windows, icons, and menus on screen. Apple brought these ideas to the public with the Macintosh in 1984, and Microsoft released Windows 1.0 in 1985. Pictures on screen made computers easier for many people, but they also created new barriers for blind users, which screen readers later had to solve.\n\nMeanwhile, in 1969 Ken Thompson and Dennis Ritchie at Bell Labs created Unix, and Ritchie's C language followed around 1972. Unix ideas, like small tools joined with pipes and everything in one folder tree, shaped Linux and macOS. In 1983, Richard Stallman started the GNU project to build a free Unix-like system. On August 25, 1991, a Finnish student named Linus Torvalds announced a hobby kernel he called Linux. Together with GNU tools it became a complete free system, and today Linux runs most web servers, all of the top supercomputers, and Android phones. NixOS, which Sona is built on, began as a research project in the early 2000s.",
+        takeaways: [
+          "Engelbart showed the mouse in 1968; the Macintosh (1984) and Windows 1.0 (1985) brought windows and icons to the public.",
+          "Unix was created at Bell Labs in 1969; GNU began in 1983.",
+          "Linus Torvalds announced Linux on August 25, 1991; it now runs servers, supercomputers, Android, and Sona."
+        ],
+        commands: [
+          { label: "Try it: see your kernel, a descendant of these ideas", windows: "ver", linux: "uname -a", sona: "uname -a", mac: "uname -a" },
+          { label: "Try it: open a Unix-style manual page", windows: "Get-Help Get-ChildItem", linux: "man ls", sona: "man ls", mac: "man ls" }
+        ]
+      },
+      {
+        id: "history-personal-3",
+        title: "The Internet, Email, and the World Wide Web",
+        duration: "7 min",
+        body: "The internet grew from ARPANET, a US research network. On October 29, 1969, the first message was sent from UCLA to the Stanford Research Institute. The plan was to type LOGIN, but the system crashed after two letters, so the first message was LO. In 1971 Ray Tomlinson sent the first network email and chose the at sign to join a user's name and computer. On January 1, 1983, ARPANET switched to TCP/IP, the rules the internet still uses, which is why that day is often called the birthday of the internet.\n\nThe internet carried email and files, but finding information was hard. In 1989, Tim Berners-Lee, working at CERN in Switzerland, proposed the World Wide Web: pages linked together and read in a browser. The first website went online in 1991, and in 1993 CERN made the web free for anyone to use. Search engines, online shopping, video, and social media followed. Because web pages are made of text and structure, a well-built website can be read by any screen reader, which is one reason accessible web design matters so much.",
+        takeaways: [
+          "ARPANET sent its first message, LO, on October 29, 1969.",
+          "Ray Tomlinson sent the first network email in 1971 using the at sign; TCP/IP started January 1, 1983.",
+          "Tim Berners-Lee proposed the web in 1989; the first website went online in 1991."
+        ],
+        commands: [
+          { label: "Try it: visit the first website (restored by CERN)", windows: "start https://info.cern.ch", linux: "xdg-open https://info.cern.ch", sona: "xdg-open https://info.cern.ch", mac: "open https://info.cern.ch" },
+          { label: "Try it: send test messages across the network", windows: "ping example.com", linux: "ping -c 3 example.com", sona: "ping -c 3 example.com", mac: "ping -c 3 example.com" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "hip-q1", q: "What was special about the Intel 4004 of 1971?", choices: ["It was the first commercial microprocessor, a processor on one chip", "It was the first phone", "It was a loom", "It was the first website"], answer: 0, explain: "The 4004 put a whole processor on one chip." },
+      { id: "hip-q2", q: "Which home computer did Apple release in 1977?", choices: ["The Macintosh", "The Apple II", "The iPhone", "The Altair"], answer: 1, explain: "The Apple II of 1977 was one of the first popular home computers." },
+      { id: "hip-q3", q: "Who gave a famous 1968 demonstration of the computer mouse?", choices: ["Douglas Engelbart", "Ada Lovelace", "Grace Hopper", "Linus Torvalds"], answer: 0, explain: "Engelbart's demo showed the mouse, linked documents, and video calls." },
+      { id: "hip-q4", q: "When did Linus Torvalds announce Linux?", choices: ["1969", "August 25, 1991", "2007", "1837"], answer: 1, explain: "He announced his hobby kernel on August 25, 1991." },
+      { id: "hip-q5", q: "What was the first message sent over ARPANET in 1969?", choices: ["Hello world", "LO, because the system crashed while typing LOGIN", "Testing", "Help"], answer: 1, explain: "The system crashed after two letters, so the first message was LO." },
+      { id: "hip-q6", q: "Who proposed the World Wide Web in 1989?", choices: ["Tim Berners-Lee", "Bill Gates", "Charles Babbage", "Steve Wozniak"], answer: 0, explain: "Tim Berners-Lee proposed the web at CERN; the first website went online in 1991." }
+    ]
+  },
+  {
+    id: "history-access",
+    number: 32,
+    level: "history",
+    platform: "Cross-Platform",
+    title: "History 4: Phones, Accessible Technology, and AI",
+    summary: "From early smartphones to the iPhone and Android, how braille, reading machines, and screen readers developed, and the story of artificial intelligence.",
+    lectures: [
+      {
+        id: "history-access-1",
+        title: "Mobile Phones and Smartphones",
+        duration: "6 min",
+        body: "Early mobile phones of the 1980s were large and only made calls. In 1994, the IBM Simon combined a phone with a touch screen, email, and a calendar, and it is often called the first smartphone. Through the late 1990s and 2000s, phones from Nokia, BlackBerry, and others added text messages, email, cameras, and web browsing, usually with small physical keypads that many blind users could learn by touch.\n\nIn 2007, Apple released the iPhone, with a large touch screen and almost no buttons. At first a flat glass screen seemed impossible for blind people to use, but in 2009 Apple added VoiceOver to the iPhone 3GS, with gestures that let blind users explore the screen by touch. The first Android phone came out in 2008, and Android added the TalkBack screen reader in 2009. App stores, which opened in 2008, let developers share apps with millions of people. Today a smartphone can read printed text aloud, describe photos, identify money and colors, and give walking directions, putting powerful tools in a pocket.",
+        takeaways: [
+          "The IBM Simon of 1994 is often called the first smartphone.",
+          "The iPhone came in 2007; VoiceOver arrived on the iPhone 3GS in 2009.",
+          "The first Android phone came in 2008, and TalkBack arrived in 2009."
+        ],
+        commands: [
+          { label: "Try it: hear your computer speak, as phones read aloud today", windows: "PowerShell: Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak('Hello from the future')", linux: "spd-say \"Hello from the future\"", sona: "spd-say \"Hello from the future\"", mac: "say \"Hello from the future\"" }
+        ]
+      },
+      {
+        id: "history-access-2",
+        title: "Braille, Reading Machines, and Screen Readers",
+        duration: "7 min",
+        body: "Louis Braille, blinded as a child in France, published his system of raised dots in 1829, building on a military night-writing code. Braille gave blind people a way to read and write on their own. The Perkins Brailler, a sturdy braille typewriter, came out in 1951 and is still used. In 1976, Ray Kurzweil introduced the Kurzweil Reading Machine, which scanned printed books and read them aloud with a synthetic voice; it was one of the first uses of text recognition and speech together. Refreshable braille displays, with pins that rise and fall, appeared in the following years.\n\nWhen computers moved to pictures and windows, blind users risked being left out. Screen readers solved this. IBM released a screen reader in 1986, developed by Jim Thatcher. JAWS for Windows arrived in 1995, Narrator came with Windows 2000, VoiceOver came to the Mac in 2005, and NVDA, the free screen reader started by Michael Curran, appeared in 2006. Orca brought a screen reader to the GNOME desktop in the same period. Laws and guidelines such as the Web Content Accessibility Guidelines pushed apps and websites to work with them. Sona and its Linda screen reader continue this story.",
+        takeaways: [
+          "Louis Braille published his raised-dot system in 1829; the Perkins Brailler followed in 1951.",
+          "The Kurzweil Reading Machine of 1976 read printed books aloud.",
+          "Screen readers: IBM 1986, JAWS for Windows 1995, Narrator 2000, VoiceOver 2005, NVDA 2006."
+        ],
+        commands: [
+          { label: "Try it: check that today's screen reader is running", windows: "Listen for NVDA or Narrator (Ctrl+Win+Enter turns Narrator on)", linux: "pgrep -a orca", sona: "sona-reader", mac: "VO+F8 opens VoiceOver Utility" }
+        ]
+      },
+      {
+        id: "history-access-3",
+        title: "Artificial Intelligence and the Future",
+        duration: "7 min",
+        body: "The term artificial intelligence was coined for a 1956 summer workshop at Dartmouth College organized by John McCarthy and others, who hoped machines could learn and reason. Progress came in waves. Early programs played checkers and solved logic puzzles. In 1997, IBM's Deep Blue computer beat world chess champion Garry Kasparov. In the 2010s, a method called deep learning, using large networks trained on huge amounts of data, made computers much better at recognizing speech, faces, and objects in photos.\n\nIn the early 2020s, large language models made chat assistants common, able to answer questions, write, and explain in plain language. For blind and low vision people, AI has opened new doors: apps can describe photos and scenes, read handwriting, and help with forms, building on decades of work on speech and text recognition. AI can also be wrong, so check important facts, and never share passwords with it. The history of computers shows a pattern: each new tool, from the abacus to AI, works best when it is designed so that everyone, including people with disabilities, can use it.",
+        takeaways: [
+          "The term artificial intelligence was coined for the 1956 Dartmouth workshop.",
+          "Deep Blue beat Garry Kasparov at chess in 1997; deep learning took off in the 2010s.",
+          "AI can describe images and help blind users, but it can be wrong, so check important facts."
+        ],
+        commands: [
+          { label: "Try it: see how long your computer has been on", windows: "PowerShell: (Get-Date) - (Get-CimInstance Win32_OperatingSystem).LastBootUpTime", linux: "uptime", sona: "uptime", mac: "uptime" }
+        ]
+      }
+    ],
+    quiz: [
+      { id: "hia-q1", q: "Which 1994 device is often called the first smartphone?", choices: ["The IBM Simon", "The iPhone", "The Altair", "The Pascaline"], answer: 0, explain: "The IBM Simon combined a phone with a touch screen, email, and a calendar." },
+      { id: "hia-q2", q: "When did VoiceOver come to the iPhone, making touch screens usable for blind people?", choices: ["1984", "2009, on the iPhone 3GS", "1995", "2020"], answer: 1, explain: "VoiceOver arrived on the iPhone 3GS in 2009." },
+      { id: "hia-q3", q: "When did Louis Braille publish his raised-dot system?", choices: ["1829", "1642", "1946", "1991"], answer: 0, explain: "Louis Braille published his system in 1829." },
+      { id: "hia-q4", q: "What did the 1976 Kurzweil Reading Machine do?", choices: ["Played chess", "Scanned printed books and read them aloud", "Sent email", "Printed braille only"], answer: 1, explain: "It combined text recognition and speech to read books aloud." },
+      { id: "hia-q5", q: "Which free screen reader for Windows appeared in 2006?", choices: ["NVDA", "JAWS", "Narrator", "TalkBack"], answer: 0, explain: "NVDA, started by Michael Curran, appeared in 2006." },
+      { id: "hia-q6", q: "Where was the term artificial intelligence coined?", choices: ["For a 1956 workshop at Dartmouth College", "At Bletchley Park in 1944", "At CERN in 1989", "At Apple in 2007"], answer: 0, explain: "John McCarthy and others organized the 1956 Dartmouth workshop." }
+    ]
+  }
+);
+
+FLASHCARDS.push(
+  { id: "fc-53", deck: "History Course", front: "Babbage and Lovelace", back: "Charles Babbage described the Analytical Engine in 1837. Ada Lovelace's 1843 notes include what is often called the first published computer program." },
+  { id: "fc-54", deck: "History Course", front: "ENIAC", back: "Finished in 1945, about 30 tons and 17,000 vacuum tubes, programmed by six women without manuals." },
+  { id: "fc-55", deck: "History Course", front: "Linux and the Web", back: "Linus Torvalds announced Linux on August 25, 1991. Tim Berners-Lee proposed the web in 1989; the first website went online in 1991." },
+  { id: "fc-56", deck: "History Course", front: "Accessible Technology", back: "Braille 1829, Perkins Brailler 1951, Kurzweil Reading Machine 1976, IBM screen reader 1986, JAWS for Windows 1995, VoiceOver 2005, NVDA 2006, iPhone VoiceOver 2009." }
 );
 
 var getModule = function (id) {
