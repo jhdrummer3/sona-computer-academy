@@ -14,3 +14,4 @@ windows/cache/
 *.tar.gz
 __pycache__/
 *.pyc
+dist/
